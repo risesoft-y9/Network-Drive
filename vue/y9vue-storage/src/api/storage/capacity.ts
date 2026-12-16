@@ -1,11 +1,3 @@
-/*
- * @Author: yihong yihong@risesoft.net
- * @Date: 2026-07-16 16:24:48
- * @LastEditors: yihong yihong@risesoft.net
- * @LastEditTime: 2026-10-09 10:33:43
- * @FilePath: \vue\y9vue-storage\src\api\storage\capacity.ts
- * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
- */
 import Request from '@/api/lib/request';
 import qs from 'qs';
 
@@ -27,12 +19,16 @@ export default {
     getCapacitySize() {
         return storageRequest.post('/vue/capacity/getCapacitySize');
     },
-    // 获取上传大小限制（后台返回字节）
-    getUploadLimit() {
-        return storageRequest.post('/vue/uploadLimit/getUploadLimit');
+    // 获取上传大小限制（后台按 fileType 分别存储，返回字节）
+    // fileType：my=我的文件、dept=部门文件、public=公共文件、report=文件上报
+    getUploadLimit(fileType = 'my') {
+        return storageRequest.post('/vue/uploadLimit/getUploadLimit', qs.stringify({ fileType: fileType }));
     },
-    // 保存上传大小限制，uploadSize 单位：字节
-    updateUploadLimit(uploadSize = 0) {
-        return storageRequest.post('/vue/uploadLimit/updateUploadLimit', qs.stringify({ uploadSize: uploadSize }));
+    // 保存上传大小限制，fileType 为文件列表类型，uploadSize 单位：字节
+    updateUploadLimit(fileType = 'my', uploadSize = 0) {
+        return storageRequest.post(
+            '/vue/uploadLimit/updateUploadLimit',
+            qs.stringify({ fileType: fileType, uploadSize: uploadSize })
+        );
     }
 };
