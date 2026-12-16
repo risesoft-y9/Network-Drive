@@ -18,6 +18,7 @@ import publicStorageRouter from './modules/publicStorageRouter';
 import managerRouter from './modules/managerRouter';
 import deptStorageRouter from './modules/deptStorageRouter';
 import capacityRouter from './modules/capacityRouter';
+import systemSetRouter from './modules/systemSetRouter';
 import reportManageRouter from './modules/reportManageRouter';
 import reportRouter from './modules/reportRouter';
 import collectRouter from './modules/collectRouter';
@@ -92,6 +93,7 @@ export const asyncRoutes = [
     collectRouter,
     ...managerRouter,
     reportManageRouter,
+    systemSetRouter,
     capacityRouter,
     tagRouter,
     recycleRouter
