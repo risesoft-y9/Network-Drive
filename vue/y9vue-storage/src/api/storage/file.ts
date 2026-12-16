@@ -24,7 +24,8 @@ export default {
         var url = '/vue/fileNode/listPublicFolder?id=' + params.parentId;
         return storageRequest.get(url);
     },
-    list(id = '', searchName = '',tagIds = '', fileNodeType, listType, orderProp, orderAsc) {
+    // startTime/endTime 加在末尾，兼容既有 5 处调用（Share/Report/manage 等）
+    list(id = '', searchName = '',tagIds = '', fileNodeType, listType, orderProp, orderAsc, startTime = '', endTime = '') {
         var url =
             '/vue/fileNode/list?id=' +
             id +
@@ -34,6 +35,10 @@ export default {
             tagIds +
             '&fileNodeType=' +
             fileNodeType +
+            '&startTime=' +
+            startTime +
+            '&endTime=' +
+            endTime +
             '&listType=' +
             listType +
             '&orderProp=' +
@@ -126,8 +131,9 @@ export default {
         formData.append('linkKey', linkKey);
         return storageRequest.post('/link/checkLink', formData);
     },
-    myShareLinks() {
-        var url = '/vue/fileShareLink/myShareLinks';
+    // startTime/endTime 为到期时间查询区间（格式 YYYY-MM-DD）
+    myShareLinks(startTime = '', endTime = '') {
+        var url = '/vue/fileShareLink/myShareLinks?startTime=' + startTime + '&endTime=' + endTime;
         return storageRequest.get(url);
     },
     cancelShareLink(idArr = []) {
