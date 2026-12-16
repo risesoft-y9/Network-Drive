@@ -114,7 +114,8 @@
     const maxSizeMb = computed(() => Math.round(maxSizeBytes.value / (1024 * 1024)));
 
     onMounted(() => {
-        CapacityApi.getUploadLimit().then((res) => {
+        // 按当前文件列表类型（my/dept/public/report）取各自的上传大小限制
+        CapacityApi.getUploadLimit(props.listType || 'my').then((res) => {
             const bytes = res?.data?.uploadSize;
             if (bytes && bytes > 0) {
                 maxSizeBytes.value = bytes;
