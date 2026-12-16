@@ -42,7 +42,6 @@ import net.risesoft.repository.FileNodeRepository;
 import net.risesoft.repository.FileNodeShareRepository;
 import net.risesoft.repository.FileTagRelationRepository;
 import net.risesoft.repository.spec.FileNodeSpecification;
-import net.risesoft.service.AiService;
 import net.risesoft.service.FileNodeService;
 import net.risesoft.service.StorageCapacityService;
 import net.risesoft.service.StorageUploadLimitService;
@@ -97,7 +96,6 @@ public class FileNodeServiceImpl implements FileNodeService {
     private final StorageCapacityService storageCapacityService;
     private final FileTagRelationRepository fileTagRelationRepository;
     private final StorageUploadLimitService storageUploadLimitService;
-    private final AiService aiService;
     @Value("${y9.app.storage.defaultStorageCapacity}")
     private String defaultStorageCapacity;
     @Value("${y9.app.storage.singleUploadLimit}")
@@ -515,13 +513,6 @@ public class FileNodeServiceImpl implements FileNodeService {
                 Y9Context.publishEvent(auditLogEvent);
                 map.put("msg", "文件上传成功");
                 map.put("success", true);
-
-                // 上传成功后异步建立 AI 索引（非阻塞）
-                try {
-                    aiService.indexUploadedFile(fileNode);
-                } catch (Exception e) {
-                    LOGGER.warn("AI 索引提交失败", e);
-                }
             }
 
         } catch (Exception e) {
@@ -618,9 +609,24 @@ public class FileNodeServiceImpl implements FileNodeService {
 
     @Override
     public List<FileNode> subList(String positionId, String id, FileNodeType fileType, String searchName,
-        List<String> tagIds, String listType, OrderRequest orderRequest) {
+        List<String> tagIds, String listType, String startTime, String endTime, OrderRequest orderRequest) {
         List<FileNode> fileNodeList = new ArrayList<FileNode>();
         String personId = Y9LoginUserHolder.getPersonId();
+        Date startDate = null;
+        Date endDate = null;
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+            startDate = sdf.parse("2001-01-01 00:00:00");
+            endDate = new Date();
+            if (StringUtils.isNotBlank(startTime)) {
+                startDate = sdf.parse(startTime + " 00:00:00");
+            }
+            if (StringUtils.isNotBlank(endTime)) {
+                endDate = sdf.parse(endTime + " 23:59:59");
+            }
+        } catch (ParseException e) {
+            LOGGER.error("解析文件列表查询时间条件失败, startTime={}, endTime={}", startTime, endTime, e);
+        }
         if (RootFolder.SHARED.getEnName().equals(id)) {
             String guidPath = Y9LoginUserHolder.getUserInfo().getGuidPath();
             String[] guidArray = StringUtils.split(guidPath, ",");
@@ -629,8 +635,14 @@ public class FileNodeServiceImpl implements FileNodeService {
             List<FileNodeShare> fileNodeShareList = fileNodeShareRepository.findByToOrgUnitIdIn(guidList);
             List<String> fileNodeIdList =
                 fileNodeShareList.stream().map(FileNodeShare::getFileNodeId).collect(Collectors.toList());
-            fileNodeList =
-                fileNodeRepository.findByIdInAndParentIdAndListTypeAndDeletedFalse(fileNodeIdList, id, listType);
+            if (StringUtils.isNotBlank(searchName)) {
+                fileNodeList =
+                    fileNodeRepository.findByIdInAndParentIdAndListTypeAndDeletedFalseAndNameContainingIgnoreCase(
+                        fileNodeIdList, id, listType, searchName);
+            } else {
+                fileNodeList =
+                    fileNodeRepository.findByIdInAndParentIdAndListTypeAndDeletedFalse(fileNodeIdList, id, listType);
+            }
         } else {
             String tenantId = Y9LoginUserHolder.getTenantId();
             if (listType.equals(FileListType.DEPT.getValue())) {
@@ -639,6 +651,8 @@ public class FileNodeServiceImpl implements FileNodeService {
                 List<String> fileIds = fileTagRelationRepository.findFileIdsByTagIds(tagIds);
                 FileNodeSpecification spec =
                     new FileNodeSpecification(id, fileIds, fileType, listType, searchName, orgUnit.getId(), false);
+                spec.setStartDate(startDate);
+                spec.setEndDate(endDate);
                 fileNodeList = fileNodeRepository.findAll(spec);
             } else if (listType.equals(FileListType.SHARED.getValue())) {
                 // FileNodeShare share = fileNodeShareRepository.findByFileNodeIdAndToOrgUnitId(id,personId);
@@ -650,13 +664,19 @@ public class FileNodeServiceImpl implements FileNodeService {
                 if (id.equals(FileListType.REPORT.getValue())) {
                     FileNodeSpecification spec =
                         new FileNodeSpecification(id, FileNodeType.FOLDER, listType, searchName, false);
+                    spec.setStartDate(startDate);
+                    spec.setEndDate(endDate);
                     fileNodeList = fileNodeRepository.findAll(spec);
                 } else {
                     FileNodeSpecification spec = new FileNodeSpecification(false, id, listType, searchName);
+                    spec.setStartDate(startDate);
+                    spec.setEndDate(endDate);
                     fileNodeList = fileNodeRepository.findAll(spec);
                 }
             } else if (listType.equals(FileListType.REPORTMANAGE.getValue())) {
                 FileNodeSpecification spec = new FileNodeSpecification(false, id, searchName);
+                spec.setStartDate(startDate);
+                spec.setEndDate(endDate);
                 fileNodeList = fileNodeRepository.findAll(spec);
             } else {
                 // 通过FileTagRelation表查询同时具有所有指定标签的文件ID列表
@@ -664,6 +684,8 @@ public class FileNodeServiceImpl implements FileNodeService {
 
                 FileNodeSpecification spec =
                     new FileNodeSpecification(personId, id, fileIds, fileType, listType, searchName, false);
+                spec.setStartDate(startDate);
+                spec.setEndDate(endDate);
                 fileNodeList = fileNodeRepository.findAll(spec);
             }
         }
