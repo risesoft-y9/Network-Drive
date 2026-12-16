@@ -36,7 +36,14 @@ public interface FileShareLinkService {
      *
      * @return
      */
-    List<FileShareLink> findMyShareLinks();
+    /**
+     * 获取当前用户分享的直链列表，支持按到期时间范围筛选
+     *
+     * @param startTime 到期时间起（yyyy-MM-dd），为空表示不限
+     * @param endTime 到期时间止（yyyy-MM-dd），为空表示不限
+     * @return
+     */
+    List<FileShareLink> findMyShareLinks(String startTime, String endTime);
 
     /**
      * 根据ID取消分享链接
