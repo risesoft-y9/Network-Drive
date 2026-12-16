@@ -23,7 +23,7 @@ import net.risesoft.y9public.service.Y9FileStoreService;
 @RequiredArgsConstructor
 @Slf4j
 @RestController
-@RequestMapping("/vue/sync")
+@RequestMapping("/api/sync")
 public class SyncController {
 
     private final FileNodeRepository fileNodeRepository;

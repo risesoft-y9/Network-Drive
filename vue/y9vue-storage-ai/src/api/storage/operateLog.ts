@@ -12,7 +12,7 @@ import qs from 'qs';
 let storageRequest = new Request();
 export default {
     getOperateLogList(query, page, rows) {
-        let url = '/vue/fileTagLog/getOperateLogList?' + qs.stringify(query) + '&page=' + page + '&rows=' + rows;
+        let url = '/api/fileTagLog/getOperateLogList?' + qs.stringify(query) + '&page=' + page + '&rows=' + rows;
         return storageRequest.get(url);
     }
 };

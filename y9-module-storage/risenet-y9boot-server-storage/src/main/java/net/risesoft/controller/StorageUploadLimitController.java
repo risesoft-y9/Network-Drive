@@ -27,7 +27,7 @@ import net.risesoft.y9.Y9LoginUserHolder;
 @RestController
 @RequiredArgsConstructor
 @Slf4j
-@RequestMapping("/vue/uploadLimit")
+@RequestMapping("/api/uploadLimit")
 public class StorageUploadLimitController {
 
     private final StorageUploadLimitService storageUploadLimitService;

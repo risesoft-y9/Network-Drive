@@ -45,7 +45,7 @@ import net.risesoft.y9.Y9LoginUserHolder;
 @RequiredArgsConstructor
 @Slf4j
 @RestController
-@RequestMapping("/vue/fileNodeShare")
+@RequestMapping("/api/fileNodeShare")
 public class FileNodeShareController {
 
     private final FileNodeShareService fileNodeShareService;

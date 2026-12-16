@@ -26,7 +26,7 @@ import net.risesoft.service.FileShareLinkService;
 @RequiredArgsConstructor
 @Slf4j
 @RestController
-@RequestMapping("/vue/fileShareLink")
+@RequestMapping("/api/fileShareLink")
 public class FileShareLinkController {
 
     private final FileShareLinkService fileShareLinkService;

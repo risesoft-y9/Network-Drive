@@ -758,7 +758,7 @@
         var IdArr = multipleSelection.value.map((item) => item.id);
         window.open(
             import.meta.env.VUE_APP_CONTEXT +
-                'vue/fileNode/downloadFile?ids=' +
+                'api/fileNode/downloadFile?ids=' +
                 IdArr.join() +
                 '&positionId=' +
                 storageStore.currentPositionId +
@@ -773,7 +773,7 @@
         IdArr.push(id);
         window.open(
             import.meta.env.VUE_APP_CONTEXT +
-                'vue/fileNode/downloadFile?ids=' +
+                'api/fileNode/downloadFile?ids=' +
                 IdArr.join() +
                 '&positionId=' +
                 storageStore.currentPositionId +

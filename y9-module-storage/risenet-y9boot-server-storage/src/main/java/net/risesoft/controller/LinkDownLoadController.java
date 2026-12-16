@@ -43,7 +43,7 @@ import net.risesoft.y9public.service.Y9FileStoreService;
 @RequiredArgsConstructor
 @Slf4j
 @RestController
-@RequestMapping("/link")
+@RequestMapping("/open/link")
 public class LinkDownLoadController {
 
     private final Y9FileStoreService y9FileStoreService;

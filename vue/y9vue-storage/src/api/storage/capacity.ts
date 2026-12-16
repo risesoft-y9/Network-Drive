@@ -13,26 +13,26 @@ let storageRequest = new Request();
 
 export default {
     getCapacityList(userName = '', page, rows) {
-        let url = '/vue/capacity/getCapacityList?userName=' + userName + '&page=' + page + '&rows=' + rows;
+        let url = '/api/capacity/getCapacityList?userName=' + userName + '&page=' + page + '&rows=' + rows;
         return storageRequest.get(url);
     },
     updateCapacity(storageCapacity = {}) {
-        return storageRequest.post('/vue/capacity/updateCapacity', qs.stringify(storageCapacity));
+        return storageRequest.post('/api/capacity/updateCapacity', qs.stringify(storageCapacity));
     },
     getCapacityInfo(id = '') {
         var formData = new FormData();
         formData.append('id', id);
-        return storageRequest.post('/vue/capacity/getCapacityInfo', formData);
+        return storageRequest.post('/api/capacity/getCapacityInfo', formData);
     },
     getCapacitySize() {
-        return storageRequest.post('/vue/capacity/getCapacitySize');
+        return storageRequest.post('/api/capacity/getCapacitySize');
     },
     // 获取上传大小限制（后台返回字节）
     getUploadLimit() {
-        return storageRequest.post('/vue/uploadLimit/getUploadLimit');
+        return storageRequest.post('/api/uploadLimit/getUploadLimit');
     },
     // 保存上传大小限制，uploadSize 单位：字节
     updateUploadLimit(uploadSize = 0) {
-        return storageRequest.post('/vue/uploadLimit/updateUploadLimit', qs.stringify({ uploadSize: uploadSize }));
+        return storageRequest.post('/api/uploadLimit/updateUploadLimit', qs.stringify({ uploadSize: uploadSize }));
     }
 };

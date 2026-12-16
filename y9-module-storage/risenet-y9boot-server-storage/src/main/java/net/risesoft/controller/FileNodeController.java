@@ -74,7 +74,7 @@ import net.risesoft.y9public.service.Y9FileStoreService;
 @RequiredArgsConstructor
 @Slf4j
 @RestController
-@RequestMapping("/vue/fileNode")
+@RequestMapping("/api/fileNode")
 public class FileNodeController {
 
     private final Y9FileStoreService y9FileStoreService;

@@ -109,7 +109,7 @@
             ElMessage({ type: res.data.success ? 'success' : 'error', message: res.data.msg, offset: 65 });
             if (res.data.success) {
                 let fileId = res.data.fileId;
-                window.open(import.meta.env.VUE_APP_CONTEXT + 'link/df/' + fileId + '/' + tenantId.value, '_blank');
+                window.open(import.meta.env.VUE_APP_CONTEXT + 'open/link/df/' + fileId + '/' + tenantId.value, '_blank');
             }
         } else {
             ElMessage({ type: 'error', message: t('请输入文件密码'), offset: 65 });

@@ -30,7 +30,7 @@ import net.risesoft.y9.util.Y9Util;
 @RestController
 @RequiredArgsConstructor
 @Slf4j
-@RequestMapping("/linkMobile")
+@RequestMapping("/mobile/link")
 public class MobileFileLinkController {
 
     private final FileNodeService fileNodeService;
