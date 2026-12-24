@@ -36,7 +36,7 @@ import net.risesoft.y9.Y9LoginUserHolder;
 @RequiredArgsConstructor
 @Slf4j
 @RestController
-@RequestMapping(value = "/vue/org")
+@RequestMapping(value = "/api/org")
 public class OrgController {
 
     private final OrgUnitApi orgUnitApi;

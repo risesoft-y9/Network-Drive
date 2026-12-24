@@ -190,7 +190,7 @@
         };
         uploadLoading.value = true;
         axios
-            .post(import.meta.env.VUE_APP_CONTEXT + 'vue/fileNode/uploadFile', formData, config)
+            .post(import.meta.env.VUE_APP_CONTEXT + 'api/fileNode/uploadFile', formData, config)
             .then((res) => {
                 uploadLoading.value = false;
                 ElMessage({

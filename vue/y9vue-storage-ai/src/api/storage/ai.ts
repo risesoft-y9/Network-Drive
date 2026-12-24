@@ -63,7 +63,7 @@ export default {
      */
     aiSearch(query: string, page: number = 1, size: number = 20) {
         return aiRequest.get(
-            `/vue/ai/search?query=${encodeURIComponent(query)}&page=${page}&size=${size}`
+            `/api/ai/search?query=${encodeURIComponent(query)}&page=${page}&size=${size}`
         );
     },
 
@@ -90,7 +90,7 @@ export default {
             params.mentionedFileIds = mentionedFileIds;
         }
 
-        const res = await aiRequest.post('/vue/ai/chat', qs.stringify(params));
+        const res = await aiRequest.post('/api/ai/chat', qs.stringify(params));
 
         // 按用户输入的操作意图过滤菜单，只显示有对应操作权限的菜单
         const opKeys = getOperationKeys(message);
@@ -120,7 +120,7 @@ export default {
         if (sessionId) {
             params.sessionId = sessionId;
         }
-        return aiRequest.post('/vue/ai/chat/stream', qs.stringify(params));
+        return aiRequest.post('/api/ai/chat/stream', qs.stringify(params));
     },
 
     /**
@@ -128,14 +128,14 @@ export default {
      * @param sessionId 会话ID
      */
     getChatHistory(sessionId: string) {
-        return aiRequest.get(`/vue/ai/chat/history?sessionId=${sessionId}`);
+        return aiRequest.get(`/api/ai/chat/history?sessionId=${sessionId}`);
     },
 
     /**
      * 获取会话列表
      */
     getSessionList() {
-        return aiRequest.get('/vue/ai/chat/sessionList');
+        return aiRequest.get('/api/ai/chat/sessionList');
     },
 
     /**
@@ -143,7 +143,7 @@ export default {
      * @param sessionId 会话ID
      */
     deleteSession(sessionId: string) {
-        return aiRequest.delete(`/vue/ai/chat/session?sessionId=${sessionId}`);
+        return aiRequest.delete(`/api/ai/chat/session?sessionId=${sessionId}`);
     },
 
     /**
@@ -153,7 +153,7 @@ export default {
      */
     analyzeFile(fileId: string, analysisType: string = 'summary') {
         return aiRequest.get(
-            `/vue/ai/analyzeFile?fileId=${fileId}&analysisType=${analysisType}`
+            `/api/ai/analyzeFile?fileId=${fileId}&analysisType=${analysisType}`
         );
     },
 
@@ -162,7 +162,7 @@ export default {
      * @param limit 推荐数量
      */
     aiRecommend(limit: number = 10) {
-        return aiRequest.get(`/vue/ai/recommend?limit=${limit}`);
+        return aiRequest.get(`/api/ai/recommend?limit=${limit}`);
     },
 
     /**
@@ -170,7 +170,7 @@ export default {
      * @param fileId 文件ID
      */
     autoTag(fileId: string) {
-        return aiRequest.post('/vue/ai/autoTag', qs.stringify({ fileId }));
+        return aiRequest.post('/api/ai/autoTag', qs.stringify({ fileId }));
     },
 
     /**
@@ -180,7 +180,7 @@ export default {
      */
     docQuestion(fileId: string, question: string) {
         return aiRequest.post(
-            '/vue/ai/docQuestion',
+            '/api/ai/docQuestion',
             qs.stringify({ fileId, question })
         );
     },
@@ -192,7 +192,7 @@ export default {
      */
     searchFilesForMention(keyword: string, limit: number = 10) {
         return aiRequest.get(
-            `/vue/ai/files/mention?keyword=${encodeURIComponent(keyword)}&limit=${limit}`
+            `/api/ai/files/mention?keyword=${encodeURIComponent(keyword)}&limit=${limit}`
         );
     }
 };
