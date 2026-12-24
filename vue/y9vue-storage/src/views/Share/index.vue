@@ -27,7 +27,7 @@
                     <el-form-item>
                         <el-input
                             v-model="searchKey"
-                            :placeholder="$t('输入文件名搜索')"
+                            :placeholder="$t('输入文件名搜索（只能查询最外层文件）')"
                             class="search-input global-btn-second"
                             clearable
                         >
@@ -114,7 +114,9 @@
                 @select-all="selectAll"
             >
                 <template #name="{ row, column, index }">
-                    <el-form-item v-if="editIndex === index" prop="name">
+                    <!-- @click.stop：重命名编辑态下，点击输入框/保存/取消按钮不冒泡到 tr，
+                         避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                    <el-form-item v-if="editIndex === index" prop="name" @click.stop>
                         <FileNameWithIcon :file-node="row" :opt-type="optSign" />
                         <el-input
                             ref="nameSign"
@@ -146,7 +148,8 @@
                             <FileNameWithIcon :file-node="row" @fileClick="openFile(row)" @folderClick="subList" />
                         </el-col>
                         <el-col :span="3">
-                            <div v-if="optButtonShow == row.id" class="optButtonCss">
+                            <!-- @click.stop：拦截点击冒泡到 tr，避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                            <div v-if="optButtonShow == row.id" class="optButtonCss" @click.stop >
                                 <template v-if="row.filePassword == '' || row.filePassword == null">
                                     <el-tooltip
                                         :content="$t('重命名')"
@@ -365,7 +368,7 @@
                 },
                 { title: computed(() => t('所有者')), key: 'userName', align: 'left', sortable: true, width: '170' },
                 { title: computed(() => t('大小')), key: 'fileSize', width: '120', sortable: true, slot: 'fileSize' },
-                { title: computed(() => t('共享日期')), key: 'createTime', sortable: true, width: '200' }
+                { title: computed(() => t('共享时间')), key: 'createTime', sortable: true, width: '200' }
             ],
             tableData: []
         },

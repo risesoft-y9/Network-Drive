@@ -43,6 +43,7 @@
                                     <el-dropdown-item 
                                         v-for="(button, index) in hiddenButtons" 
                                         :key="'hidden-'+index"
+                                        :disabled="button.disabled"
                                         v-on="button.handler ? { click: button.handler } : {}"
                                     ><i :class="button.icon"></i>{{ $t(button.text) }}
                                     </el-dropdown-item>
@@ -70,7 +71,7 @@
                             collapse-tags
                             collapse-tags-tooltip
                             placeholder="选择标签"
-                            style="width: 10vw"
+                            style="width: 10vw;margin-right: 10px;"
                             @change="tagChange"
                             >
                             <el-option
@@ -79,7 +80,21 @@
                                 :label="item.tagName"
                                 :value="item.id"
                             />
-                            </el-select>
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item>
+                        <el-date-picker
+                            v-model="selectedDate"
+                            :end-placeholder="$t('结束时间')"
+                            :range-separator="$t('至')"
+                            :shortcuts="shortcuts"
+                            :start-placeholder="$t('开始时间')"
+                            :teleported="false"
+                            format="YYYY-MM-DD"
+                            type="daterange"
+                            value-format="YYYY-MM-DD"
+                            @change="selectdDate()"
+                        ></el-date-picker>
                     </el-form-item>
                 </el-form>
                 <el-button
@@ -132,7 +147,9 @@
                 @select-all="selectAll"
             >
                 <template #name="{ row, column, index }">
-                    <el-form-item v-if="editIndex === index" prop="name">
+                    <!-- @click.stop：重命名编辑态下，点击输入框/保存/取消按钮不冒泡到 tr，
+                         避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                    <el-form-item v-if="editIndex === index" prop="name" @click.stop>
                         <FileNameWithIcon :file-node="row" :opt-type="optSign" />
                         <el-input
                             ref="nameSign"
@@ -174,7 +191,8 @@
                             <FileNameWithIcon :file-node="row" @fileClick="openFile(row)" @folderClick="subList" />
                         </el-col>
                         <el-col :span="6">
-                            <div v-if="optButtonShow == row.id" class="optButtonCss">
+                            <!-- @click.stop：拦截点击冒泡到 tr，避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                            <div v-if="optButtonShow == row.id" class="optButtonCss" @click.stop >
                                 <template v-if="row.filePassword == '' || row.filePassword == null">
                                     <el-tooltip
                                         :content="$t('重命名')"
@@ -219,7 +237,7 @@
                             <div v-for="tag in row.fileTags" :key="tag.id" class="tag-wrapper">
                                 <el-tooltip 
                                     :content="tag.tagType === 'customTag' ? $t('自定义标签') : $t('系统标签')"
-                                    placement="top-start"
+                                    placement="left-start"
                                 >
                                     <el-tag 
                                         closable
@@ -269,12 +287,12 @@
                     {{ row.fileSize ? row.fileSize : '-' }}
                 </template>
                 <template #fileDate>
-                    <span v-if="listType === 'shared'">{{ $t('共享日期') }}</span>
-                    <span v-else>{{ $t('修改日期') }}</span>
+                    <span v-if="listType === 'shared'">{{ $t('共享时间') }}</span>
+                    <span v-else>{{ $t('上传时间') }}</span>
                 </template>
                 <template #time="{ row, column, index }">
                     <span v-if="listType === 'shared'">{{ row.createTime }}</span>
-                    <span v-else>{{ row.updateTime }}</span>
+                    <span v-else>{{ row.createTime }}</span>
                 </template>
                 <template #place="{ row, column, index }">
                     <div v-if="row.filePassword != null && row.filePassword != ''">
@@ -403,7 +421,6 @@
         })();
     };
     const data = reactive({
-        positionId: '',
         loadingTitle: '正在加载中......',
         fileObject: {},
         audioArray: [],
@@ -432,6 +449,9 @@
         orderProp: 'UPDATE_TIME',
         orderAsc: true,
         searchKey: '',
+        startTime: '',
+        endTime: '',
+        selectedDate: '',
         multipleSelection: [],
         loading: false,
         moveFileIds: [],
@@ -482,7 +502,7 @@
                 { title: computed(() => t('所有者')), key: 'userName', align: 'left', sortable: true, width: '170' },
                 { title: computed(() => t('大小')), key: 'fileSize', width: 'auto', sortable: true, slot: 'fileSize' },
                 {
-                    title: computed(() => t('日期')),
+                    title: computed(() => t('时间')),
                     key: 'time',
                     width: '200',
                     sortable: true,
@@ -668,7 +688,6 @@
     });
 
     let {
-        positionId,
         y9TableConfig,
         loadingTitle,
         fileObject,
@@ -690,6 +709,9 @@
         orderProp,
         orderAsc,
         searchKey,
+        startTime,
+        endTime,
+        selectedDate,
         multipleSelection,
         loading,
         optSign,
@@ -716,7 +738,6 @@
     } = toRefs(data);
 
     onMounted(() => {
-        positionId.value = storageStore.currentPositionId;
         y9UserInfo.value = y9_storage.getObjectItem('ssoUserInfo');
         loadList();
         
@@ -779,7 +800,7 @@
             });
         }
 
-        // 批量标签按钮
+        // 批量标签按钮（收进"更多"，见 hiddenButtons）
         if (multipleSelection.value.length) {
             buttons.push({
                 condition: true,
@@ -787,7 +808,8 @@
                 handler: multiTagTable,
                 icon: "ri-price-tag-3-line",
                 text: "批量标签",
-                disabled: false
+                disabled: false,
+                inMore: true
             });
         }
         
@@ -815,7 +837,7 @@
             });
         }
         
-        // 移动按钮
+        // 移动按钮（收进"更多"，见 hiddenButtons）
         if (multipleSelection.value.length) {
             buttons.push({
                 condition: true,
@@ -823,11 +845,12 @@
                 handler: move,
                 icon: "ri-login-box-line",
                 text: "移动到",
-                disabled: notCurrentSelectedOwner.value
+                disabled: notCurrentSelectedOwner.value,
+                inMore: true
             });
         }
         
-        // 重命名按钮
+        // 重命名按钮（收进"更多"，见 hiddenButtons）
         if (multipleSelection.value.length === 1) {
             buttons.push({
                 condition: true,
@@ -835,7 +858,8 @@
                 handler: renameOutBtn,
                 icon: "ri-edit-2-line",
                 text: "重命名",
-                disabled: notCurrentSelectedOwner.value
+                disabled: notCurrentSelectedOwner.value,
+                inMore: true
             });
         }
         
@@ -852,12 +876,17 @@
         return buttons;
     });
 
+    // 带 inMore 标记的按钮（批量标签/移动到）固定进"更多"；其余仍按 maxVisibleButtons 截断
     const visibleButtons = computed(() => {
-        return allButtons.value.slice(0, data.maxVisibleButtons);
+        return allButtons.value.filter((button) => !button.inMore).slice(0, data.maxVisibleButtons);
     });
 
     const hiddenButtons = computed(() => {
-        return allButtons.value.slice(data.maxVisibleButtons);
+        const moreButtons = allButtons.value.filter((button) => button.inMore);
+        const overflowButtons = allButtons.value
+            .filter((button) => !button.inMore)
+            .slice(data.maxVisibleButtons);
+        return moreButtons.concat(overflowButtons);
     });
 
     function moveNodeData(node) {
@@ -911,6 +940,53 @@
         multipleSelection.value = data;
     }
 
+    // 日期快捷选项：最近3天/本周/本月/最近三个月
+    const shortcuts = [
+        {
+            text: '最近3天',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setTime(start.getTime() - 3600 * 1000 * 24 * 3);
+                return [start, end];
+            },
+        },
+        {
+            text: '本周',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                const day = start.getDay() || 7; // 周日按 7 处理，保证周一为一周起点
+                start.setDate(start.getDate() - day + 1);
+                start.setHours(0, 0, 0, 0);
+                return [start, end];
+            },
+        },
+        {
+            text: '本月',
+            value: () => {
+                const end = new Date();
+                const start = new Date(end.getFullYear(), end.getMonth(), 1);
+                return [start, end];
+            },
+        },
+        {
+            text: '最近三个月',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setMonth(start.getMonth() - 3);
+                return [start, end];
+            },
+        },
+    ];
+
+    // 日期区间变化时同步 startTime/endTime（参考公共文件列表）
+    const selectdDate = () => {
+        startTime.value = selectedDate.value ? selectedDate.value[0] : '';
+        endTime.value = selectedDate.value ? selectedDate.value[1] : '';
+    };
+
     function loadList() {
         loading.value = true;
         if (orderProp.value == 'UPDATE_TIME') {
@@ -925,7 +1001,7 @@
                 slot: 'place'
             });
         }
-        FileApi.list(props.parentId, searchKey.value,fileTagKey.value.join(), props.fileNodeType, 'dept', orderProp.value, orderAsc.value).then(
+        FileApi.list(props.parentId, searchKey.value,fileTagKey.value.join(), props.fileNodeType, 'dept', orderProp.value, orderAsc.value, startTime.value, endTime.value).then(
             (res) => {
                 loading.value = false;
                 y9TableConfig.value.tableData = res.data.subFileNodeList;
@@ -1064,8 +1140,6 @@
             import.meta.env.VUE_APP_CONTEXT +
                 'api/fileNode/downloadFile?ids=' +
                 IdArr.join() +
-                '&positionId=' +
-                storageStore.currentPositionId +
                 '&access_token=' +
                 y9_storage.getObjectItem(settings.siteTokenKey, 'access_token'),
             '_blank'
@@ -1079,8 +1153,6 @@
             import.meta.env.VUE_APP_CONTEXT +
                 'api/fileNode/downloadFile?ids=' +
                 IdArr.join() +
-                '&positionId=' +
-                storageStore.currentPositionId +
                 '&access_token=' +
                 y9_storage.getObjectItem(settings.siteTokenKey, 'access_token'),
             '_blank'
@@ -1206,8 +1278,6 @@
                     formData.value.id = props.id;
                     formData.value.parentId = props.parentId;
                     formData.value.listType = 'dept';
-                    formData.value.userId = storageStore.currentPositionId;
-                    formData.value.userName = storageStore.currentPositionName;
                 }
 
                 FileApi.saveFileNode(formData.value).then((res) => {
@@ -1292,6 +1362,9 @@
     function resetSearch(){
         searchKey.value = '';
         fileTagKey.value = [];
+        selectedDate.value = '';
+        startTime.value = '';
+        endTime.value = '';
         loadList();
     }
 
@@ -1559,10 +1632,18 @@
         :deep(.el-form-item__label) {
             font-size: v-bind('fontSizeObj.baseFontSize');
         }
+        :deep(.el-date-editor--daterange) {
+            width: 14vw;
+            .el-range__icon,
+            .el-range-input,
+            .el-range-separator {
+                font-size: v-bind('fontSizeObj.baseFontSize');
+            }
+        }
     }
 
     .search-input {
-        width: 12vw;
+        width: 10vw;
         margin-right: 10px;
         font-size: v-bind('fontSizeObj.baseFontSize');
     }

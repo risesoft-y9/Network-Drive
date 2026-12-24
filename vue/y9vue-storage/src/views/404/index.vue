@@ -7,16 +7,10 @@
         </div>
     </div>
 </template>
-<script>
-    export default {
-        name: 'Login',
-        data() {
-            return {
-                loading: false
-            };
-        },
-        methods: {}
-    };
+<script setup>
+    import { ref } from 'vue';
+    defineOptions({ name: 'Login' });
+    const loading = ref(false);
 </script>
 <style lang="scss" scoped>
     .login {

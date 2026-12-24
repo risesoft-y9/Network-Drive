@@ -77,6 +77,10 @@
             border: 0,
             height: tableHeight.value,
             pageConfig: false,
+            // y9Table 默认 rowKey 为 "id"，el-table 的勾选状态按 row-key 值联动：
+            // 共享记录的顶层 id 可能重复或为空（如同一文件共享给多个接收人），
+            // 会造成勾选一条、id 相同的行全部被勾上。改用 loadList 里生成的唯一 _rowKey
+            rowKey: '_rowKey',
             columns: [
                 {
                     type: 'selection',
@@ -85,7 +89,7 @@
                 { title: computed(() => t('文件名')), key: 'name', align: 'left', minWidth: '500',sortable: true, slot: 'name' },
                 { title: computed(() => t('接收人')), key: 'toOrgUnitNames', align: 'left',sortable: true, width: '120' },
                 { title: computed(() => t('大小')), key: 'fileSize', width: '100', sortable: true,slot: 'fileSize' },
-                { title: computed(() => t('共享日期')), key: 'updateTime', width: '200',sortable: true, slot: 'updateTime' }
+                { title: computed(() => t('共享时间')), key: 'updateTime', width: '200',sortable: true, slot: 'updateTime' }
             ],
             tableData: []
         },
@@ -136,7 +140,12 @@
         loading.value = true;
         FileNodeShareApi.list().then((res) => {
             loading.value = false;
-            y9TableConfig.value.tableData = res.data;
+            // 为每行生成唯一 _rowKey（rowKey 配置见上），保证 el-table 勾选状态逐行独立。
+            // 附加索引后缀，即使后端 id 重复也不会撞 key；业务逻辑仍用 item.fileNode.id，不受影响
+            y9TableConfig.value.tableData = (res.data || []).map((item, i) => ({
+                ...item,
+                _rowKey: `${item.id ?? 'null'}-${i}`
+            }));
         });
     }
 </script>

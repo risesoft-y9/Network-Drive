@@ -9,7 +9,7 @@
                     :style="{ fontSize: fontSizeObj.baseFontSize }"
                     class="global-btn-main"
                     type="primary"
-                    @click="cancelBtnLink"
+                    @click="cancelShare"
                     ><i class="ri-indeterminate-circle-line"></i> {{ $t('取消直链分享') }}
                 </el-button>
                 <el-button
@@ -20,7 +20,34 @@
                     ><i class="ri-refresh-line"></i>{{ $t('刷新') }}
                 </el-button>
             </div>
-            <div class="toolbar-right"> </div>
+            <div class="toolbar-right">
+                <el-form :inline="true" class="query-form">
+                    <el-form-item>
+                        <el-date-picker
+                            v-model="selectedDate"
+                            :end-placeholder="$t('到期结束时间')"
+                            :range-separator="$t('至')"
+                            :shortcuts="shortcuts"
+                            :start-placeholder="$t('到期开始时间')"
+                            :teleported="false"
+                            format="YYYY-MM-DD"
+                            type="daterange"
+                            value-format="YYYY-MM-DD"
+                            @change="selectdDate()"
+                        ></el-date-picker>
+                    </el-form-item>
+                </el-form>
+                <el-button
+                    class="global-btn-second"
+                    :size="fontSizeObj.buttonSize"
+                    :style="{ fontSize: fontSizeObj.baseFontSize }" @click="loadList"
+                    ><i class="ri-search-line"></i>{{ $t('查询') }}</el-button>
+                <el-button
+                    class="global-btn-second"
+                    :size="fontSizeObj.buttonSize"
+                    :style="{ fontSize: fontSizeObj.baseFontSize }" @click="resetSearch"
+                    ><i class="ri-reset-left-line"></i>{{ $t('重置') }}</el-button>
+            </div>
         </div>
         </template>
         <y9Table
@@ -67,7 +94,8 @@
                             <FileNameWithIcon :file-node="row.fileNode" />
                         </el-col>
                         <el-col :span="4">
-                            <div v-if="optButtonShow == row.id" class="optButtonCss">
+                            <!-- @click.stop：拦截点击冒泡到 tr，避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                            <div v-if="optButtonShow == row.id" class="optButtonCss" @click.stop >
                                 <el-tooltip
                                         v-if="row.fileType != 0"
                                         class="box-item"
@@ -83,7 +111,7 @@
                                         :content="$t('取消直链分享')"
                                         placement="top-start"
                                     >
-                                        <i class="ri-link-unlink" @click="cancelRowLink(row)"></i>
+                                        <i class="ri-link-unlink" @click="cancelLink(row.id)"></i>
                                     </el-tooltip>
                                     
                             </div>
@@ -148,6 +176,9 @@
         multipleSelection: [],
         loading: false,
         loadingTitle: t('加载中...'),
+        selectedDate: '',
+        startTime: '',
+        endTime: '',
         y9TableConfig: {
             border: 0,
             height: tableHeight.value,
@@ -168,7 +199,7 @@
         },
     });
 
-    let { optButtonShow,buttonMore,multipleTable, multipleSelection, loading, loadingTitle, y9TableConfig } = toRefs(data);
+    let { optButtonShow,buttonMore,multipleTable, multipleSelection, loading, loadingTitle, selectedDate, startTime, endTime, y9TableConfig } = toRefs(data);
 
     onMounted(() => {
         loadList();
@@ -220,24 +251,14 @@
         }
     }
 
-    function cancelRowLink(row) { 
-         let ids = [];
-        ids.push(row.id);
-        cancelLink(ids);
-    }
-
-    function cancelBtnLink(){
-        let IdArr = multipleSelection.value.map((item) => item.id);
-        cancelLink(IdArr);
-    }
-
-    function cancelLink(IdArr) {
+    function cancelLink() {
         ElMessageBox.confirm(t("取消直链分享后，该条分享记录将被删除，将无法再访问此直链分享链接。您确认要取消分享吗？"), t('提示'), {
             confirmButtonText: t('确定'),
             cancelButtonText: t('取消'),
             type: 'info'
         })
             .then(() => {
+                var IdArr = multipleSelection.value.map((item) => item.id);
                 FileApi.cancelShareLink(IdArr).then((res) => {
                     ElMessage({ type: res.success ? 'success' : 'error', message: t(res.msg), offset: 65 });
                     if (res.success) {
@@ -250,17 +271,70 @@
             });
     }
 
+    // 日期快捷选项：最近3天/本周/本月/最近三个月
+    const shortcuts = [
+        {
+            text: '最近3天',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setTime(start.getTime() - 3600 * 1000 * 24 * 3);
+                return [start, end];
+            },
+        },
+        {
+            text: '本周',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                const day = start.getDay() || 7;
+                start.setDate(start.getDate() - day + 1);
+                start.setHours(0, 0, 0, 0);
+                return [start, end];
+            },
+        },
+        {
+            text: '本月',
+            value: () => {
+                const end = new Date();
+                const start = new Date(end.getFullYear(), end.getMonth(), 1);
+                return [start, end];
+            },
+        },
+        {
+            text: '最近三个月',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setMonth(start.getMonth() - 3);
+                return [start, end];
+            },
+        },
+    ];
+
+    // 日期区间变化时同步 startTime/endTime（与公共文件列表一致，由查询按钮触发刷新）
+    const selectdDate = () => {
+        startTime.value = selectedDate.value ? selectedDate.value[0] : '';
+        endTime.value = selectedDate.value ? selectedDate.value[1] : '';
+    };
+
+    function resetSearch() {
+        selectedDate.value = '';
+        startTime.value = '';
+        endTime.value = '';
+        loadList();
+    }
+
     function loadList() {
         loading.value = true;
-        FileApi.myShareLinks().then((res) => {
+        FileApi.myShareLinks(startTime.value, endTime.value).then((res) => {
             loading.value = false;
-            const data = (res.data || []).map((item: any) => {
+            y9TableConfig.value.tableData = (res.data || []).map((item: any) => {
                 if (item.linkUrl && !item.linkUrl.endsWith('/link/')) {
                     item.linkUrl = item.linkUrl + '/link/' + item.linkKey;
                 }
                 return item;
             });
-            y9TableConfig.value.tableData = data;
         });
     }
 </script>
@@ -298,6 +372,24 @@
 
     .toolbar-right {
         float: right;
+
+        :deep(.el-date-editor--daterange) {
+            width: 14vw;
+            .el-range__icon,
+            .el-range-input,
+            .el-range-separator {
+                font-size: v-bind('fontSizeObj.baseFontSize');
+            }
+        }
+    }
+
+    // 查询区间距与对齐与公共文件列表一致：form-item 用 inline-flex 垂直居中，
+    // 去掉默认下边距，使日期选择框与右侧按钮在同一条直线上
+    :deep(.query-form .el-form-item) {
+        display: inline-flex;
+        vertical-align: middle;
+        margin-right: 0px;
+        margin-bottom: 0px;
     }
 
     :deep(.el-table__empty-text) {

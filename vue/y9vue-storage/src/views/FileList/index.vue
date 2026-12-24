@@ -52,6 +52,7 @@
                                     <el-dropdown-item 
                                         v-for="(button, index) in hiddenButtons" 
                                         :key="'hidden-'+index"
+                                        :disabled="button.disabled"
                                         v-on="button.handler ? { click: button.handler } : {}"
                                     ><i :class="button.icon"></i>{{ $t(button.text) }}
                                     </el-dropdown-item>
@@ -79,7 +80,7 @@
                             collapse-tags
                             collapse-tags-tooltip
                             placeholder="选择标签"
-                            style="width: 10vw"
+                            style="width: 10vw;margin-right: 10px;"
                             @change="tagChange"
                             >
                             <el-option
@@ -88,7 +89,21 @@
                                 :label="item.tagName"
                                 :value="item.id"
                             />
-                            </el-select>
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item>
+                        <el-date-picker
+                            v-model="selectedDate"
+                            :end-placeholder="$t('结束时间')"
+                            :range-separator="$t('至')"
+                            :shortcuts="shortcuts"
+                            :start-placeholder="$t('开始时间')"
+                            :teleported="false"
+                            format="YYYY-MM-DD"
+                            type="daterange"
+                            value-format="YYYY-MM-DD"
+                            @change="selectdDate()"
+                        ></el-date-picker>
                     </el-form-item>
                 </el-form>
                 <el-button
@@ -142,7 +157,9 @@
                
             >
                 <template #name="{ row, column, index }">
-                    <el-form-item prop="name" v-if="editIndex === index">
+                    <!-- @click.stop：重命名编辑态下，点击输入框/保存/取消按钮不冒泡到 tr，
+                         避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                    <el-form-item prop="name" v-if="editIndex === index" @click.stop>
                         <FileNameWithIcon :file-node="row" :opt-type="optSign" />
                         <el-input
                             style="width: 20vw; margin-left: 15px"
@@ -184,7 +201,8 @@
                             <FileNameWithIcon :file-node="row" @folderClick="subList" @fileClick="openFile(row)" />
                         </el-col>
                         <el-col :span="7">
-                            <div v-if="optButtonShow == row.id" class="optButtonCss" >
+                            <!-- @click.stop：拦截点击冒泡到 tr，避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                            <div v-if="optButtonShow == row.id" class="optButtonCss" @click.stop >
                                 <template v-if="row.filePassword == '' || row.filePassword == null">
                                     <el-tooltip
                                         class="box-item"
@@ -250,7 +268,7 @@
                             <div v-for="tag in row.fileTags" :key="tag.id" class="tag-wrapper">
                                 <el-tooltip 
                                     :content="tag.tagType === 'customTag' ? $t('自定义标签') : $t('系统标签')"
-                                    placement="top-start"
+                                    placement="left-start"
                                 >
                                     <el-tag 
                                         closable
@@ -300,12 +318,12 @@
                     {{ row.fileSize ? row.fileSize : '-' }}
                 </template>
                 <template #fileDate>
-                    <span v-if="listType === 'shared'">{{ $t('共享日期') }}</span>
-                    <span v-else>{{ $t('修改日期') }}</span>
+                    <span v-if="listType === 'shared'">{{ $t('共享时间') }}</span>
+                    <span v-else>{{ $t('上传时间') }}</span>
                 </template>
                 <template #time="{ row, column, index }">
                     <span v-if="listType === 'shared'">{{ row.createTime }}</span>
-                    <span v-else>{{ row.updateTime }}</span>
+                    <span v-else>{{ row.createTime }}</span>
                 </template>
                 <template #place="{ row, column, index }">
                     <div v-if="row.filePassword != null && row.filePassword != ''">
@@ -473,6 +491,9 @@
         orderProp: 'UPDATE_TIME',
         orderAsc: true,
         searchKey: '',
+        startTime: '',
+        endTime: '',
+        selectedDate: '',
         multipleSelection: [],
         loading: false,
         moveFileIds: [],
@@ -508,7 +529,7 @@
                 { title: computed(() => t('收藏')), key: 'collect', align: 'center', width: '80',sortable: true, slot: 'collect' },
                 { title: computed(() => t('所有者')), key: 'userName', align: 'left',sortable: true, width: '120' },
                 { title: computed(() => t('大小')), key: 'fileSize', width: '100', sortable: true,slot: 'fileSize' },
-                { title: computed(() => t('日期')), key: 'time', width: '200',sortable: true, slot: 'time', headerSlot: 'fileDate' }
+                { title: computed(() => t('时间')), key: 'time', width: '200',sortable: true, slot: 'time', headerSlot: 'fileDate' }
             ],
             tableData: []
         },
@@ -704,6 +725,9 @@
         orderProp,
         orderAsc,
         searchKey,
+        startTime,
+        endTime,
+        selectedDate,
         multipleSelection,
         loading,
         optSign,
@@ -791,7 +815,7 @@
             });
         }
 
-        // 批量标签按钮
+        // 批量标签按钮（收进"更多"，见 hiddenButtons）
         if (multipleSelection.value.length) {
             buttons.push({
                 condition: true,
@@ -799,7 +823,8 @@
                 handler: multiTagTable,
                 icon: "ri-price-tag-3-line",
                 text: "批量标签",
-                disabled: false
+                disabled: false,
+                inMore: true
             });
         }
         
@@ -827,7 +852,7 @@
             });
         }
         
-        // 移动按钮
+        // 移动按钮（收进"更多"，见 hiddenButtons）
         if (multipleSelection.value.length) {
             buttons.push({
                 condition: true,
@@ -835,11 +860,12 @@
                 handler: move,
                 icon: "ri-login-box-line",
                 text: "移动到",
-                disabled: notCurrentSelectedOwner.value
+                disabled: notCurrentSelectedOwner.value,
+                inMore: true
             });
         }
         
-        // 共享按钮
+        // 共享按钮（收进"更多"，且排在下拉第一项，见 hiddenButtons）
         if (multipleSelection.value.length >= 1) {
             buttons.push({
                 condition: true,
@@ -847,11 +873,13 @@
                 handler: share,
                 icon: "ri-share-fill",
                 text: "共享",
-                disabled: notCurrentSelectedOwner.value
+                disabled: notCurrentSelectedOwner.value,
+                inMore: true,
+                moreFirst: true
             });
         }
         
-        // 重命名按钮
+        // 重命名按钮（收进"更多"，见 hiddenButtons）
         if (multipleSelection.value.length === 1) {
             buttons.push({
                 condition: true,
@@ -859,7 +887,8 @@
                 handler: renameOutBtn,
                 icon: "ri-edit-2-line",
                 text: "重命名",
-                disabled: notCurrentSelectedOwner.value
+                disabled: notCurrentSelectedOwner.value,
+                inMore: true
             });
         }
         
@@ -876,12 +905,20 @@
         return buttons;
     });
 
+    // 带 inMore 标记的按钮（批量标签/移动到）固定进"更多"；其余仍按 maxVisibleButtons 截断
     const visibleButtons = computed(() => {
-        return allButtons.value.slice(0, data.maxVisibleButtons);
+        return allButtons.value.filter((button) => !button.inMore).slice(0, data.maxVisibleButtons);
     });
 
     const hiddenButtons = computed(() => {
-        return allButtons.value.slice(data.maxVisibleButtons);
+        const moreButtons = allButtons.value.filter((button) => button.inMore);
+        // moreFirst 标记的按钮（共享）排在"更多"下拉最前
+        const firstButtons = moreButtons.filter((button) => button.moreFirst);
+        const restButtons = moreButtons.filter((button) => !button.moreFirst);
+        const overflowButtons = allButtons.value
+            .filter((button) => !button.inMore)
+            .slice(data.maxVisibleButtons);
+        return firstButtons.concat(restButtons, overflowButtons);
     });
 
     const capacityShow = ref(false);
@@ -920,6 +957,53 @@
             optButtonShow.value = '';
         }
     }
+
+    // 日期快捷选项：最近3天/本周/本月/最近三个月
+    const shortcuts = [
+        {
+            text: '最近3天',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setTime(start.getTime() - 3600 * 1000 * 24 * 3);
+                return [start, end];
+            },
+        },
+        {
+            text: '本周',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                const day = start.getDay() || 7; // 周日按 7 处理，保证周一为一周起点
+                start.setDate(start.getDate() - day + 1);
+                start.setHours(0, 0, 0, 0);
+                return [start, end];
+            },
+        },
+        {
+            text: '本月',
+            value: () => {
+                const end = new Date();
+                const start = new Date(end.getFullYear(), end.getMonth(), 1);
+                return [start, end];
+            },
+        },
+        {
+            text: '最近三个月',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setMonth(start.getMonth() - 3);
+                return [start, end];
+            },
+        },
+    ];
+
+    // 日期区间变化时同步 startTime/endTime（参考公共文件列表）
+    const selectdDate = () => {
+        startTime.value = selectedDate.value ? selectedDate.value[0] : '';
+        endTime.value = selectedDate.value ? selectedDate.value[1] : '';
+    };
 
     function clearSearch() {
         deleteColumn();
@@ -977,7 +1061,9 @@
             props.fileNodeType,
             listType.value,
             orderProp.value,
-            orderAsc.value
+            orderAsc.value,
+            startTime.value,
+            endTime.value
         ).then((res) => {
             loading.value = false;
             y9TableConfig.value.tableData = res.data.subFileNodeList;
@@ -1389,6 +1475,9 @@
     function resetSearch(){
         searchKey.value = '';
         fileTagKey.value = [];
+        selectedDate.value = '';
+        startTime.value = '';
+        endTime.value = '';
         loadList();
     }
 
@@ -1658,10 +1747,18 @@
         :deep(.el-form-item__label) {
             font-size: v-bind('fontSizeObj.baseFontSize');
         }
+        :deep(.el-date-editor--daterange) {
+            width: 14vw;
+            .el-range__icon,
+            .el-range-input,
+            .el-range-separator {
+                font-size: v-bind('fontSizeObj.baseFontSize');
+            }
+        }
     }
 
     .search-input {
-        width: 12vw;
+        width: 10vw;
         margin-right: 10px;
         font-size: v-bind('fontSizeObj.baseFontSize');
     }

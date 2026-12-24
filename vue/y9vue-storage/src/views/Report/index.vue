@@ -34,28 +34,6 @@
                         <i class="ri-delete-bin-line"></i> {{ $t('删除') }}
                     </el-button>
                     <el-button
-                        v-if="multipleSelection.length"
-                        :disabled="notCurrentSelectedOwner"
-                        :size="fontSizeObj.buttonSize"
-                        :style="{ fontSize: fontSizeObj.baseFontSize }"
-                        class="global-btn-second"
-                        plain
-                        v-on:click="move"
-                    >
-                        <i class="ri-login-box-line"></i> {{ $t('移动到') }}
-                    </el-button>
-                    <el-button
-                        v-if="multipleSelection.length === 1"
-                        :disabled="notCurrentSelectedOwner"
-                        :size="fontSizeObj.buttonSize"
-                        :style="{ fontSize: fontSizeObj.baseFontSize }"
-                        class="global-btn-second"
-                        plain
-                        v-on:click="renameOutBtn"
-                    >
-                        <i class="ri-edit-2-line"></i>{{ $t('重命名') }}
-                    </el-button>
-                    <el-button
                         :size="fontSizeObj.buttonSize"
                         :style="{ fontSize: fontSizeObj.baseFontSize }"
                         class="global-btn-second"
@@ -63,10 +41,35 @@
                         @click="refresh"
                         ><i class="ri-refresh-line"></i>{{ $t('刷新') }}
                     </el-button>
+                    <!-- "移动到/重命名"收进"更多"下拉（与我的文件/部门文件保持一致） -->
+                    <el-dropdown v-if="multipleSelection.length">
+                        <el-button
+                            :size="fontSizeObj.buttonSize"
+                            :style="{ fontSize: fontSizeObj.baseFontSize }"
+                            class="global-btn-second"
+                            plain
+                        >
+                            <i class="ri-more-line"></i>{{ $t('更多') }}
+                        </el-button>
+                        <template #dropdown>
+                            <el-dropdown-menu>
+                                <el-dropdown-item :disabled="notCurrentSelectedOwner" @click="move">
+                                    <i class="ri-login-box-line"></i> {{ $t('移动到') }}
+                                </el-dropdown-item>
+                                <el-dropdown-item
+                                    v-if="multipleSelection.length === 1"
+                                    :disabled="notCurrentSelectedOwner"
+                                    @click="renameOutBtn"
+                                >
+                                    <i class="ri-edit-2-line"></i>{{ $t('重命名') }}
+                                </el-dropdown-item>
+                            </el-dropdown-menu>
+                        </template>
+                    </el-dropdown>
                 </el-button-group>
             </div>
             <div class="toolbar-right">
-                <el-form :inline="true">
+                <el-form :inline="true" class="query-form">
                     <el-form-item>
                         <el-input
                             v-model="searchKey"
@@ -76,6 +79,21 @@
                         >
                         </el-input>
                     </el-form-item>
+                    <el-form-item>
+                        <el-date-picker
+                            v-model="selectedDate"
+                            :end-placeholder="$t('结束时间')"
+                            :range-separator="$t('至')"
+                            :shortcuts="shortcuts"
+                            :start-placeholder="$t('开始时间')"
+                            :teleported="false"
+                            format="YYYY-MM-DD"
+                            type="daterange"
+                            value-format="YYYY-MM-DD"
+                            @change="selectdDate()"
+                        ></el-date-picker>
+                    </el-form-item>
+                    <!-- 排序按钮已注释（按需恢复）
                     <el-form-item>
                         <el-dropdown>
                             <span class="el-dropdown-link">
@@ -116,7 +134,18 @@
                             </template>
                         </el-dropdown>
                     </el-form-item>
+                    -->
                 </el-form>
+                <el-button
+                    class="global-btn-second"
+                    :size="fontSizeObj.buttonSize"
+                    :style="{ fontSize: fontSizeObj.baseFontSize }" @click="searchTagTable"
+                    ><i class="ri-search-line"></i>{{ $t('查询') }}</el-button>
+                <el-button
+                    class="global-btn-second"
+                    :size="fontSizeObj.buttonSize"
+                    :style="{ fontSize: fontSizeObj.baseFontSize }" @click="resetSearch"
+                    ><i class="ri-reset-left-line"></i>{{ $t('重置') }}</el-button>
             </div>
         </div>
         </template>
@@ -157,7 +186,9 @@
                 @select-all="selectAll"
             >
                 <template #name="{ row, column, index }">
-                    <el-form-item v-if="editIndex === index" prop="name">
+                    <!-- @click.stop：重命名编辑态下，点击输入框/保存/取消按钮不冒泡到 tr，
+                         避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                    <el-form-item v-if="editIndex === index" prop="name" @click.stop>
                         <FileNameWithIcon :file-node="row" :opt-type="optSign" />
                         <el-input
                             ref="nameSign"
@@ -189,7 +220,8 @@
                             <FileNameWithIcon :file-node="row" @fileClick="openFile(row)" @folderClick="subList" />
                         </el-col>
                         <el-col :span="6">
-                            <div v-if="optButtonShow == row.id" class="optButtonCss">
+                            <!-- @click.stop：拦截点击冒泡到 tr，避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                            <div v-if="optButtonShow == row.id" class="optButtonCss" @click.stop >
                                 <template v-if="row.filePassword == '' || row.filePassword == null">
                                     <el-tooltip
                                         v-if="row.fileType != 0"
@@ -361,6 +393,8 @@
         orderProp: 'CREATE_TIME',
         orderAsc: true,
         searchKey: '',
+        startTime: '',
+        endTime: '',
         multipleSelection: [],
         loading: false,
         moveFileIds: [],
@@ -400,7 +434,7 @@
                 },
                 { title: computed(() => t('所有者')), key: 'userName', align: 'left', sortable: true, width: '170' },
                 { title: computed(() => t('大小')), key: 'fileSize', width: 'auto', sortable: true, slot: 'fileSize' },
-                { title: computed(() => t('创建日期')), key: 'createTime', sortable: true, width: '200' }
+                { title: computed(() => t('创建时间')), key: 'createTime', sortable: true, width: '200' }
             ],
             tableData: []
         },
@@ -490,6 +524,8 @@
         orderProp,
         orderAsc,
         searchKey,
+        startTime,
+        endTime,
         multipleSelection,
         loading,
         optSign,
@@ -569,9 +605,70 @@
         });
     }
 
+    // 日期快捷选项：最近3天/本周/本月/最近三个月
+    const shortcuts = [
+        {
+            text: '最近3天',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setTime(start.getTime() - 3600 * 1000 * 24 * 3);
+                return [start, end];
+            },
+        },
+        {
+            text: '本周',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                const day = start.getDay() || 7; // 周日按 7 处理，保证周一为一周起点
+                start.setDate(start.getDate() - day + 1);
+                start.setHours(0, 0, 0, 0);
+                return [start, end];
+            },
+        },
+        {
+            text: '本月',
+            value: () => {
+                const end = new Date();
+                const start = new Date(end.getFullYear(), end.getMonth(), 1);
+                return [start, end];
+            },
+        },
+        {
+            text: '最近三个月',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setMonth(start.getMonth() - 3);
+                return [start, end];
+            },
+        },
+    ];
+
+    // 日期区间变化时同步 startTime/endTime（参考公共文件列表）
+    const selectdDate = () => {
+        startTime.value = selectedDate.value ? selectedDate.value[0] : '';
+        endTime.value = selectedDate.value ? selectedDate.value[1] : '';
+    };
+
     function refresh() {
         selectedDate.value = '';
+        startTime.value = '';
+        endTime.value = '';
         searchKey.value = '';
+        loadList();
+    }
+
+    function searchTagTable() {
+        loadList();
+    }
+
+    function resetSearch() {
+        searchKey.value = '';
+        selectedDate.value = '';
+        startTime.value = '';
+        endTime.value = '';
         loadList();
     }
 
@@ -608,7 +705,7 @@
             });
         }
 
-        FileApi.list(props.parentId, searchKey.value,'', '', listType.value, orderProp.value, orderAsc.value).then(
+        FileApi.list(props.parentId, searchKey.value,'', '', listType.value, orderProp.value, orderAsc.value, startTime.value, endTime.value).then(
             (res) => {
                 loading.value = false;
                 y9TableConfig.value.tableData = res.data.subFileNodeList;
@@ -975,6 +1072,15 @@
         }
     }
 
+    // 查询区间距与公共文件列表一致：form-item 无右边距，靠搜索框自身 mr10；
+    // 日期选择器不设右边距，其与查询按钮的间距由 .toolbar-right 的 gap 提供
+    :deep(.query-form .el-form-item) {
+        margin-right: 0px;
+    }
+    :deep(.query-form .el-input) {
+        margin-right: 10px;
+    }
+
     :deep(.aplayer-fixed) {
         position: relative !important;
         padding: 0px 360px;
@@ -1030,6 +1136,15 @@
 
     .toolbar-right {
         float: right;
+
+        :deep(.el-date-editor--daterange) {
+            width: 14vw;
+            .el-range__icon,
+            .el-range-input,
+            .el-range-separator {
+                font-size: v-bind('fontSizeObj.baseFontSize');
+            }
+        }
     }
 
     .search-input {
