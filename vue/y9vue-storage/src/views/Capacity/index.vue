@@ -1,5 +1,6 @@
 <template>
-    <y9Card :showHeader="true" :showHeaderSplit="false" :headerPadding="false">
+    <div class="capacity-page">
+        <y9Card :showHeader="true" :showHeaderSplit="false" :headerPadding="false">
         <template #header>
             <div class="toolbar">
             <div class="toolbar-left">
@@ -90,7 +91,8 @@
                 </div>
             </template>
         </y9Table>
-    </y9Card>
+        </y9Card>
+    </div>
 </template>
 
 <script lang="ts" setup>

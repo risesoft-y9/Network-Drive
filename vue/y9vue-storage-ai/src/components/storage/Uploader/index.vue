@@ -53,7 +53,7 @@
 
     const uploaderRef = ref(null);
     const options = {
-        target: import.meta.env.VUE_APP_CONTEXT + 'vue/uploader/chunk', // '//jsonplaceholder.typicode.com/posts/',
+        target: import.meta.env.VUE_APP_CONTEXT + 'api/uploader/chunk', // '//jsonplaceholder.typicode.com/posts/',
         query: {
             parentId: 'my',
             access_token: y9_storage.getObjectItem(settings.siteTokenKey, 'access_token')
@@ -118,7 +118,7 @@
 
         axios
             .post(
-                import.meta.env.VUE_APP_CONTEXT + 'vue/uploader/mergeFile',
+                import.meta.env.VUE_APP_CONTEXT + 'api/uploader/mergeFile',
                 qs.stringify({
                     filename: file.name,
                     identifier: rootFile.uniqueIdentifier,

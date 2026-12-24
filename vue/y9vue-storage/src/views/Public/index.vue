@@ -12,6 +12,16 @@
                     v-on:click="addFile"
                     ><i class="ri-upload-cloud-2-line"></i>{{ $t('上传') }}</el-button
                     >
+                <el-button
+                    v-if="roleType === 'manage'"
+                    :size="fontSizeObj.buttonSize"
+                    :style="{ fontSize: fontSizeObj.baseFontSize }"
+                    class="global-btn-second"
+                    v-on:click="bigUploaderFile"
+                    plain
+                >
+                    <i class="ri-upload-cloud-2-line"></i>{{ $t('大文件上传') }}
+                </el-button>
                 <el-button-group>
                    <!-- 常规显示的按钮 -->
                         <template v-for="(button, index) in visibleButtons" :key="index">
@@ -187,7 +197,9 @@
                 @select-all="selectAll"
             >
                 <template #name="{ row, column, index }">
-                    <el-form-item v-if="editIndex === index" prop="name">
+                    <!-- @click.stop：重命名编辑态下，点击输入框/保存/取消按钮不冒泡到 tr，
+                         避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                    <el-form-item v-if="editIndex === index" prop="name" @click.stop>
                         <FileNameWithIcon :file-node="row" :opt-type="optSign" />
                         <el-input
                             ref="nameSign"
@@ -219,7 +231,8 @@
                             <FileNameWithIcon :file-node="row" @fileClick="openFile(row)" @folderClick="subList" />
                         </el-col>
                         <el-col :span="8">
-                            <div v-if="roleType == 'manage' && optButtonShow == row.id" class="optButtonCss"
+                            <!-- @click.stop：拦截点击冒泡到 tr，避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                            <div v-if="roleType == 'manage' && optButtonShow == row.id" class="optButtonCss" @click.stop
                                 ><!---->
                                 <template v-if="row.filePassword == '' || row.filePassword == null">
                                     <el-tooltip
@@ -302,7 +315,7 @@
                             <div v-for="tag in row.fileTags" :key="tag.id" class="tag-wrapper">
                                 <el-tooltip 
                                     :content="tag.tagType === 'customTag' ? $t('自定义标签') : $t('系统标签')"
-                                    placement="top-start"
+                                    placement="left-start"
                                 >
                                     <el-tag 
                                         :closable="roleType === 'manage' ? true : false"
@@ -425,6 +438,14 @@
                 :fileObject="fileObject"
                 :reloadTable="loadList"
                 @openFolder="openFolder"
+            />
+            <!-- 大文件上传组件 -->
+            <Uploader
+                v-if="dialogConfig.type == 'Uploader'"
+                :parentId="parentId"
+                :listType="listType"
+                :reloadTable="loadList"
+                :dialogConfig="dialogConfig"
             />
             <Tag v-if="dialogConfig.type == 'Tag'" ref="fileTagRef"/>
             <TagView v-if="dialogConfig.type == 'TagView'" ref="tagViewRef" :currentViewFile="currentViewFile" :currentViewTag="currentViewTag"/>
@@ -595,7 +616,7 @@
                 },
                 { title: computed(() => t('所有者')), key: 'userName', align: 'left', sortable: true, width: '120' },
                 { title: computed(() => t('大小')), key: 'fileSize', width: '120', sortable: true, slot: 'fileSize' },
-                { title: computed(() => t('创建日期')), key: 'createTime', sortable: true, width: '200' }
+                { title: computed(() => t('创建时间')), key: 'createTime', sortable: true, width: '200' }
             ],
             tableData: []
         },
@@ -988,6 +1009,47 @@
         }
     }
 
+    // 日期快捷选项：最近3天/本周/本月/最近三个月
+    const shortcuts = [
+        {
+            text: '最近3天',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setTime(start.getTime() - 3600 * 1000 * 24 * 3);
+                return [start, end];
+            },
+        },
+        {
+            text: '本周',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                const day = start.getDay() || 7; // 周日按 7 处理，保证周一为一周起点
+                start.setDate(start.getDate() - day + 1);
+                start.setHours(0, 0, 0, 0);
+                return [start, end];
+            },
+        },
+        {
+            text: '本月',
+            value: () => {
+                const end = new Date();
+                const start = new Date(end.getFullYear(), end.getMonth(), 1);
+                return [start, end];
+            },
+        },
+        {
+            text: '最近三个月',
+            value: () => {
+                const end = new Date();
+                const start = new Date();
+                start.setMonth(start.getMonth() - 3);
+                return [start, end];
+            },
+        },
+    ];
+
     const selectdDate = () => {
         startTime.value = selectedDate.value[0];
         endTime.value = selectedDate.value[1];
@@ -1154,6 +1216,16 @@
         });
     }
 
+    function bigUploaderFile() {
+        Object.assign(dialogConfig.value, {
+            show: true,
+            width: '50%',
+            title: computed(() => t('大文件上传')),
+            type: 'Uploader',
+            showFooter: false
+        });
+    }
+
     function setCollect(row) {
         if (row.collect) {
             FileApi.cancelCollect(row.id).then((res) => {
@@ -1262,7 +1334,7 @@
         var IdArr = multipleSelection.value.map((item) => item.id);
         window.open(
             import.meta.env.VUE_APP_CONTEXT +
-                'vue/fileNode/downloadFile?ids=' +
+                'api/fileNode/downloadFile?ids=' +
                 IdArr.join() +
                 '&positionId=' +
                 storageStore.currentPositionId +
@@ -1277,7 +1349,7 @@
         IdArr.push(id);
         window.open(
             import.meta.env.VUE_APP_CONTEXT +
-                'vue/fileNode/downloadFile?ids=' +
+                'api/fileNode/downloadFile?ids=' +
                 IdArr.join() +
                 '&positionId=' +
                 storageStore.currentPositionId +

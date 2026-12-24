@@ -26,7 +26,7 @@ import net.risesoft.service.FileShareLinkService;
 @RequiredArgsConstructor
 @Slf4j
 @RestController
-@RequestMapping("/vue/fileShareLink")
+@RequestMapping("/api/fileShareLink")
 public class FileShareLinkController {
 
     private final FileShareLinkService fileShareLinkService;
@@ -44,14 +44,16 @@ public class FileShareLinkController {
     }
 
     /**
-     * 获取当前用户分享的直链列表（按创建时间倒序）
+     * 获取当前用户分享的直链列表（按创建时间倒序），支持按到期时间范围筛选
      *
+     * @param startTime 到期时间起（yyyy-MM-dd），为空表示不限
+     * @param endTime 到期时间止（yyyy-MM-dd），为空表示不限
      * @return {@link Y9Result<List<FileShareLink>>}
      */
     @RiseLog(operationName = "获取我分享的直链列表")
     @GetMapping(value = "/myShareLinks")
-    public Y9Result<List<FileShareLink>> myShareLinks() {
-        List<FileShareLink> list = fileShareLinkService.findMyShareLinks();
+    public Y9Result<List<FileShareLink>> myShareLinks(String startTime, String endTime) {
+        List<FileShareLink> list = fileShareLinkService.findMyShareLinks(startTime, endTime);
         return Y9Result.success(list, "查询成功");
     }
 

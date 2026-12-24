@@ -22,7 +22,7 @@ import net.risesoft.service.FileNodeCollectService;
 @RequiredArgsConstructor
 @Slf4j
 @RestController
-@RequestMapping("/vue/fileNodeCollect")
+@RequestMapping("/api/fileNodeCollect")
 public class FileNodeCollectController {
 
     private final FileNodeCollectService fileNodeCollectService;

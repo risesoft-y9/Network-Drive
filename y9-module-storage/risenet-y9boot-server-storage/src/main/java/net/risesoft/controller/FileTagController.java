@@ -27,7 +27,7 @@ import net.risesoft.y9.Y9LoginUserHolder;
 
 @Slf4j
 @RestController
-@RequestMapping("/vue/fileTag")
+@RequestMapping("/api/fileTag")
 @RequiredArgsConstructor
 public class FileTagController {
 

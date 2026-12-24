@@ -16,6 +16,9 @@ public interface FileNodeRepository extends JpaRepository<FileNode, String>, Jpa
     List<FileNode> findByIdInAndParentIdAndListTypeAndDeletedFalse(List<String> fileNodeIdList, String parentId,
         String listType);
 
+    List<FileNode> findByIdInAndParentIdAndListTypeAndDeletedFalseAndNameContainingIgnoreCase(
+        List<String> fileNodeIdList, String parentId, String listType, String name);
+
     List<FileNode> findByParentIdAndDeletedFalseOrderByNameDesc(String parentId);
 
     List<FileNode> findByUserIdAndDeletedTrue(String userId);

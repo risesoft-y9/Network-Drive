@@ -56,11 +56,11 @@ export default (serve) => {
                     secure: true,
                     pathRewrite: { '^/.*/sso': '/sso' }
                 }
-                // '/storage.*/(.*)/vue': {
+                // '/storage.*/(.*)/api': {
                 //     target: process.env.VUE_APP_APIHOST,
                 //     changeOrigin: true,
                 //     secure: true,
-                //     pathRewrite: { "^/storage.*/(.*)/vue": "/$1/vue" }
+                //     pathRewrite: { "^/storage.*/(.*)/api": "/$1/api" }
                 //   },
             },
             cors: true,

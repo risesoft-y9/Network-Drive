@@ -1,13 +1,20 @@
 package net.risesoft.service.Impl;
 
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import javax.persistence.criteria.Predicate;
+
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,10 +62,37 @@ public class FileShareLinkServiceImpl implements FileShareLinkService {
     }
 
     @Override
-    public List<FileShareLink> findMyShareLinks() {
+    public List<FileShareLink> findMyShareLinks(String startTime, String endTime) {
         UserInfo userInfo = Y9LoginUserHolder.getUserInfo();
+        Date startDate = null;
+        Date endDate = null;
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+            if (StringUtils.isNotBlank(startTime)) {
+                startDate = sdf.parse(startTime);
+            }
+            if (StringUtils.isNotBlank(endTime)) {
+                endDate = sdf.parse(endTime);
+            }
+        } catch (ParseException e) {
+            LOGGER.error("解析分享链接到期时间查询条件失败, startTime={}, endTime={}", startTime, endTime, e);
+        }
+        final Date start = startDate;
+        final Date end = endDate;
+        Specification<FileShareLink> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("createUserId").as(String.class), userInfo.getPersonId()));
+            if (start != null && end != null) {
+                predicates.add(cb.between(root.get("expireTime"), start, end));
+            } else if (start != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("expireTime"), start));
+            } else if (end != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("expireTime"), end));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
         List<FileShareLink> list =
-            fileShareLinkRepository.findByCreateUserIdOrderByCreateTimeDesc(userInfo.getPersonId());
+            fileShareLinkRepository.findAll(spec, Sort.by(Sort.Direction.DESC, "createTime"));
         // 批量查询文件名称并回填，排除已删除的文件
         if (!list.isEmpty()) {
             List<String> fileIds = list.stream().map(FileShareLink::getFileId).distinct().collect(Collectors.toList());

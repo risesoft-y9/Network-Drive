@@ -119,7 +119,8 @@
                             <FileNameWithIcon :file-node="row" @fileClick="openFile(row)" @folderClick="subList" />
                         </el-col>
                         <el-col :span="2">
-                            <div v-if="optButtonShow == row.id" class="optButtonCss">
+                            <!-- @click.stop：拦截点击冒泡到 tr，避免触发 row-click(selectRow) 把该行勾选状态切换掉 -->
+                            <div v-if="optButtonShow == row.id" class="optButtonCss" @click.stop >
                                 <el-tooltip
                                     v-if="row.collect"
                                     :content="$t('取消收藏')"
@@ -304,7 +305,7 @@
                     sortable: true,
                     slot: 'collectRoute'
                 },
-                { title: computed(() => t('创建日期')), key: 'createTime', sortable: true, width: '170' }
+                { title: computed(() => t('创建时间')), key: 'createTime', sortable: true, width: '170' }
             ],
             tableData: []
         },
@@ -565,7 +566,7 @@
         var IdArr = multipleSelection.value.map((item) => item.id);
         window.open(
             import.meta.env.VUE_APP_CONTEXT +
-                'vue/fileNode/downloadFile?ids=' +
+                'api/fileNode/downloadFile?ids=' +
                 IdArr.join() +
                 '&positionId=' +
                 storageStore.currentPositionId +
@@ -580,7 +581,7 @@
         IdArr.push(id);
         window.open(
             import.meta.env.VUE_APP_CONTEXT +
-                'vue/fileNode/downloadFile?ids=' +
+                'api/fileNode/downloadFile?ids=' +
                 IdArr.join() +
                 '&positionId=' +
                 storageStore.currentPositionId +

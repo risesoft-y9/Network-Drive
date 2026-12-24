@@ -12,7 +12,7 @@ import net.risesoft.model.log.AccessLogQuery;
 import net.risesoft.pojo.Y9Page;
 
 @RestController
-@RequestMapping("/vue/fileTagLog")
+@RequestMapping("/api/fileTagLog")
 @RequiredArgsConstructor
 public class FileTagLogController {
 

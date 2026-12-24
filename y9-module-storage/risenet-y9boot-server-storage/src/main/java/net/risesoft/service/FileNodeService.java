@@ -94,7 +94,7 @@ public interface FileNodeService {
         OrderRequest orderRequest);
 
     List<FileNode> subList(String positionId, String id, FileNodeType fileType, String searchName, List<String> tagIds,
-        String listType, OrderRequest orderRequest);
+        String listType, String startTime, String endTime, OrderRequest orderRequest);
 
     List<FileNode> subCollectList(String id, String searchName, String listType, OrderRequest orderRequest);
 

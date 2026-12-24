@@ -29,6 +29,7 @@ import net.risesoft.api.platform.org.PositionApi;
 import net.risesoft.entity.FileNode;
 import net.risesoft.entity.FileNodeShare;
 import net.risesoft.entity.StorageCapacity;
+import net.risesoft.entity.StorageUploadLimit;
 import net.risesoft.enums.StorageAuditLogEnum;
 import net.risesoft.id.IdType;
 import net.risesoft.id.Y9IdGenerator;
@@ -43,7 +44,7 @@ import net.risesoft.repository.FileTagRelationRepository;
 import net.risesoft.repository.spec.FileNodeSpecification;
 import net.risesoft.service.FileNodeService;
 import net.risesoft.service.StorageCapacityService;
-import net.risesoft.service.AiService;
+import net.risesoft.service.StorageUploadLimitService;
 import net.risesoft.support.FileListType;
 import net.risesoft.support.FileNodeType;
 import net.risesoft.support.OrderProp;
@@ -94,7 +95,7 @@ public class FileNodeServiceImpl implements FileNodeService {
     private final Y9FileStoreService y9FileStoreService;
     private final StorageCapacityService storageCapacityService;
     private final FileTagRelationRepository fileTagRelationRepository;
-    private final AiService aiService;
+    private final StorageUploadLimitService storageUploadLimitService;
     @Value("${y9.app.storage.defaultStorageCapacity}")
     private String defaultStorageCapacity;
     @Value("${y9.app.storage.singleUploadLimit}")
@@ -416,6 +417,26 @@ public class FileNodeServiceImpl implements FileNodeService {
         return guid1;
     }
 
+    /**
+     * 获取指定文件列表类型实际生效的单次上传大小限制（单位：字节）<br>
+     * 优先读取 Y9_STORAGE_UPLOAD_LIMIT 表中该文件列表类型的配置，<br>
+     * 该类型未单独配置时回落到升级前的全局默认配置，<br>
+     * 若表中无数据或未配置有效值，则回退到 y9.app.storage.singleUploadLimit 配置项。
+     *
+     * @param listType 文件列表类型(my/dept/public/report)
+     */
+    private long resolveUploadLimit(String listType) {
+        try {
+            StorageUploadLimit config = storageUploadLimitService.getUploadLimit(listType);
+            if (config != null && config.getUploadSize() != null && config.getUploadSize() > 0) {
+                return config.getUploadSize();
+            }
+        } catch (Exception e) {
+            LOGGER.warn("读取 Y9_STORAGE_UPLOAD_LIMIT 表失败，回退到默认 singleUploadLimit", e);
+        }
+        return Long.parseLong(singleUploadLimit);
+    }
+
     @Override
     @Transactional(readOnly = false)
     public Map<String, Object> saveUploadFile(MultipartFile file, String parentId, String listType) {
@@ -427,7 +448,7 @@ public class FileNodeServiceImpl implements FileNodeService {
         String fileExtension = FilenameUtils.getExtension(fileName).toLowerCase();
 
         try {
-            long size = Long.parseLong(singleUploadLimit);
+            long size = resolveUploadLimit(listType);
             if (file.getSize() > size) {
                 map.put("msg", "上传文件的大小超过单次上传限制" + FileUtils.convertFileSize(size) + "?");
                 map.put("success", false);
@@ -492,13 +513,6 @@ public class FileNodeServiceImpl implements FileNodeService {
                 Y9Context.publishEvent(auditLogEvent);
                 map.put("msg", "文件上传成功");
                 map.put("success", true);
-
-                // 上传成功后异步建立 AI 索引（非阻塞）
-                try {
-                    aiService.indexUploadedFile(fileNode);
-                } catch (Exception e) {
-                    LOGGER.warn("AI 索引提交失败", e);
-                }
             }
 
         } catch (Exception e) {
@@ -595,9 +609,24 @@ public class FileNodeServiceImpl implements FileNodeService {
 
     @Override
     public List<FileNode> subList(String positionId, String id, FileNodeType fileType, String searchName,
-        List<String> tagIds, String listType, OrderRequest orderRequest) {
+        List<String> tagIds, String listType, String startTime, String endTime, OrderRequest orderRequest) {
         List<FileNode> fileNodeList = new ArrayList<FileNode>();
         String personId = Y9LoginUserHolder.getPersonId();
+        Date startDate = null;
+        Date endDate = null;
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+            startDate = sdf.parse("2001-01-01 00:00:00");
+            endDate = new Date();
+            if (StringUtils.isNotBlank(startTime)) {
+                startDate = sdf.parse(startTime + " 00:00:00");
+            }
+            if (StringUtils.isNotBlank(endTime)) {
+                endDate = sdf.parse(endTime + " 23:59:59");
+            }
+        } catch (ParseException e) {
+            LOGGER.error("解析文件列表查询时间条件失败, startTime={}, endTime={}", startTime, endTime, e);
+        }
         if (RootFolder.SHARED.getEnName().equals(id)) {
             String guidPath = Y9LoginUserHolder.getUserInfo().getGuidPath();
             String[] guidArray = StringUtils.split(guidPath, ",");
@@ -606,8 +635,14 @@ public class FileNodeServiceImpl implements FileNodeService {
             List<FileNodeShare> fileNodeShareList = fileNodeShareRepository.findByToOrgUnitIdIn(guidList);
             List<String> fileNodeIdList =
                 fileNodeShareList.stream().map(FileNodeShare::getFileNodeId).collect(Collectors.toList());
-            fileNodeList =
-                fileNodeRepository.findByIdInAndParentIdAndListTypeAndDeletedFalse(fileNodeIdList, id, listType);
+            if (StringUtils.isNotBlank(searchName)) {
+                fileNodeList =
+                    fileNodeRepository.findByIdInAndParentIdAndListTypeAndDeletedFalseAndNameContainingIgnoreCase(
+                        fileNodeIdList, id, listType, searchName);
+            } else {
+                fileNodeList =
+                    fileNodeRepository.findByIdInAndParentIdAndListTypeAndDeletedFalse(fileNodeIdList, id, listType);
+            }
         } else {
             String tenantId = Y9LoginUserHolder.getTenantId();
             if (listType.equals(FileListType.DEPT.getValue())) {
@@ -616,6 +651,8 @@ public class FileNodeServiceImpl implements FileNodeService {
                 List<String> fileIds = fileTagRelationRepository.findFileIdsByTagIds(tagIds);
                 FileNodeSpecification spec =
                     new FileNodeSpecification(id, fileIds, fileType, listType, searchName, orgUnit.getId(), false);
+                spec.setStartDate(startDate);
+                spec.setEndDate(endDate);
                 fileNodeList = fileNodeRepository.findAll(spec);
             } else if (listType.equals(FileListType.SHARED.getValue())) {
                 // FileNodeShare share = fileNodeShareRepository.findByFileNodeIdAndToOrgUnitId(id,personId);
@@ -627,13 +664,19 @@ public class FileNodeServiceImpl implements FileNodeService {
                 if (id.equals(FileListType.REPORT.getValue())) {
                     FileNodeSpecification spec =
                         new FileNodeSpecification(id, FileNodeType.FOLDER, listType, searchName, false);
+                    spec.setStartDate(startDate);
+                    spec.setEndDate(endDate);
                     fileNodeList = fileNodeRepository.findAll(spec);
                 } else {
                     FileNodeSpecification spec = new FileNodeSpecification(false, id, listType, searchName);
+                    spec.setStartDate(startDate);
+                    spec.setEndDate(endDate);
                     fileNodeList = fileNodeRepository.findAll(spec);
                 }
             } else if (listType.equals(FileListType.REPORTMANAGE.getValue())) {
                 FileNodeSpecification spec = new FileNodeSpecification(false, id, searchName);
+                spec.setStartDate(startDate);
+                spec.setEndDate(endDate);
                 fileNodeList = fileNodeRepository.findAll(spec);
             } else {
                 // 通过FileTagRelation表查询同时具有所有指定标签的文件ID列表
@@ -641,6 +684,8 @@ public class FileNodeServiceImpl implements FileNodeService {
 
                 FileNodeSpecification spec =
                     new FileNodeSpecification(personId, id, fileIds, fileType, listType, searchName, false);
+                spec.setStartDate(startDate);
+                spec.setEndDate(endDate);
                 fileNodeList = fileNodeRepository.findAll(spec);
             }
         }

@@ -1,8 +1,16 @@
+/*
+ * @Author: mengjuhua
+ * @Date: 2026-08-31 15:49:38
+ * @LastEditors: mengjuhua
+ * @LastEditTime: 2026-09-17 15:57:20
+ * @FilePath: \y9-vue\y9vue-storage\src\router\modules\shareRouter.js
+ * @Description:
+ */
 const shareRouter = {
     path: '/share',
     component: () => import('@/layouts/index.vue'),
     redirect: '/share/fileList/all/shared',
-    name: 'shareindex',
+    name: 'share',
     meta: {
         title: '共享空间',
         icon: 'ri-box-3-line',

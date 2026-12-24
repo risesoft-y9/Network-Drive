@@ -35,7 +35,7 @@ import net.risesoft.y9.Y9LoginUserHolder;
 @RestController
 @RequiredArgsConstructor
 @Slf4j
-@RequestMapping("/vue/capacity")
+@RequestMapping("/api/capacity")
 public class StorageCapacityController {
 
     private final StorageCapacityService storageCapacityService;

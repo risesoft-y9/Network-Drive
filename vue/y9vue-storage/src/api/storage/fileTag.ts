@@ -14,20 +14,20 @@ let storageRequest = new Request();
 
 export default {
     getTagList(tagName = '', page, rows) {
-        let url = '/vue/fileTag/getTagList?tagName=' + tagName + '&page=' + page + '&rows=' + rows;
+        let url = '/api/fileTag/getTagList?tagName=' + tagName + '&page=' + page + '&rows=' + rows;
         return storageRequest.get(url);
     },
     getAllTagList(tagName = '') {
-        return storageRequest.get('/vue/fileTag/getAllTagList?tagName=' + tagName);
+        return storageRequest.get('/api/fileTag/getAllTagList?tagName=' + tagName);
     },
     getAllTag() {
-        return storageRequest.get('/vue/fileTag/getAllTag');
+        return storageRequest.get('/api/fileTag/getAllTag');
     },
     saveFileTag(fileTag = {}) {
-        return storageRequest.post('/vue/fileTag/saveFileTag', qs.stringify(fileTag));
+        return storageRequest.post('/api/fileTag/saveFileTag', qs.stringify(fileTag));
     },
     deleteFileTag(ids = [],listType = '') {
-        return storageRequest.delete('/vue/fileTag/deleteFileTag', {
+        return storageRequest.delete('/api/fileTag/deleteFileTag', {
             params: {
                 ids: ids.join(),
                 listType: listType
@@ -35,7 +35,7 @@ export default {
         });
     },
     deleteTagAndRelation(ids = [],listType = '') {
-        return storageRequest.delete('/vue/fileTag/deleteTagAndRelation', {
+        return storageRequest.delete('/api/fileTag/deleteTagAndRelation', {
             params: {
                 ids: ids.join(),
                 listType: listType
@@ -47,7 +47,7 @@ export default {
         formData.append('fileNodeIds', fileNodeIds.join());
         formData.append('tagIds', tagIds.join());
         formData.append('listType', listType);
-        return storageRequest.post('/vue/fileTag/addFileTagToFile', formData);
+        return storageRequest.post('/api/fileTag/addFileTagToFile', formData);
     },
     simpleFileToTag(fileId: string, tagId: string,listType: string = '') {
         var formData = new FormData();
@@ -55,13 +55,13 @@ export default {
         formData.append('tagId', tagId);
         formData.append('listType', listType);
         return storageRequest.post(
-            '/vue/fileTag/simpleFileToTag',
+            '/api/fileTag/simpleFileToTag',
             formData
         );
     },
     removeFileTag(fileId: string, tagId: string,listType: string = '') {
         return storageRequest.delete(
-            '/vue/fileTag/removeTagFromFile',
+            '/api/fileTag/removeTagFromFile',
             {
                 params: {
                     fileId: fileId,
@@ -78,14 +78,14 @@ export default {
         });
         formData.append('fileId', fileId);
         if(tagOpt == 'add') {
-            return storageRequest.post('/vue/fileTag/saveCustomTag', formData);
+            return storageRequest.post('/api/fileTag/saveCustomTag', formData);
         }else{
-            return storageRequest.post('/vue/fileTag/updateCustomTag', formData);
+            return storageRequest.post('/api/fileTag/updateCustomTag', formData);
         }
     },
     updateFileTag(tagId: string, tagName: string) {
         return storageRequest.post(
-            '/vue/fileTag/updateFileTag',
+            '/api/fileTag/updateFileTag',
             qs.stringify({
                 tagId: tagId,
                 tagName: tagName
@@ -95,6 +95,6 @@ export default {
     checkIsUsed(tagIds = []){
         var formData = new FormData();
         formData.append('tagIds', tagIds.join());
-        return storageRequest.post('/vue/fileTag/checkIsUsed', formData);
+        return storageRequest.post('/api/fileTag/checkIsUsed', formData);
     }
 };

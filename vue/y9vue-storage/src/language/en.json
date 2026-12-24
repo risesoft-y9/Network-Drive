@@ -209,5 +209,16 @@
     "只能删除所有者为自己的文件": "Only files with their own owner can be deleted",
     "只能重命名所有者为自己的文件": "Only files with their own owners can be renamed",
     "License过期": "License expired",
-    "License无效": "License invalid"
+    "License无效": "License invalid",
+    "系统设置": "System Settings",
+    "管理系统全局参数与文件上传策略": "Manage global system parameters and file upload policies",
+    "上传设置": "Upload Settings",
+    "单文件上传大小限制": "Single File Upload Size Limit",
+    "限制单个文件上传的最大体积，保存后立即对所有用户生效": "Limit the maximum size of a single uploaded file. Changes take effect for all users immediately after saving.",
+    "当前生效": "Currently active",
+    "快捷设置": "Quick presets",
+    "提示：1 GB = 1024 MB，可设置范围为 1 ~ 10240 MB。": "Tip: 1 GB = 1024 MB. The value can be set between 1 and 10240 MB.",
+    "请输入上传大小限制": "Please enter the upload size limit",
+    "获取上传大小限制失败": "Failed to get the upload size limit",
+    "提示：每个文件列表的上传大小限制相互独立，后台按文件类型分别保存。": "The upload size limit of each file list is independent and saved separately by file type."
 }

@@ -28,7 +28,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -75,7 +74,7 @@ import net.risesoft.y9public.service.Y9FileStoreService;
 @RequiredArgsConstructor
 @Slf4j
 @RestController
-@RequestMapping("/vue/fileNode")
+@RequestMapping("/api/fileNode")
 public class FileNodeController {
 
     private final Y9FileStoreService y9FileStoreService;
@@ -160,22 +159,22 @@ public class FileNodeController {
         }
     }
 
-    private void compress(ZipOutputStream out, FileNode fileNode, String base, String listType, String positionId)
-        throws Exception {
+    private void compress(ZipOutputStream out, FileNode fileNode, String base, String listType) throws Exception {
         if (fileNode == null) {
             return;
         }
         // 如果路径为目录（文件夹）
         if (FileNodeType.FOLDER.getValue().equals(fileNode.getFileType())) {
+            String departmentId = Y9LoginUserHolder.getUserInfo().getParentId();
             // 取出文件夹中的文件（或子文件夹）
             List<FileNode> fileNodeList =
-                fileNodeService.subList(positionId, fileNode.getId(), null, null, listType, new OrderRequest());
+                fileNodeService.subList(departmentId, fileNode.getId(), null, null, listType, new OrderRequest());
 
             if (fileNodeList.size() == 0) {// 如果文件夹为空，则只需在目的地zip文件中写入一个目录进入点
                 out.putNextEntry(new ZipEntry(base + "/"));
             } else {// 如果文件夹不为空，则递归调用compress,文件夹中的每一个文件（或文件夹）进行压缩
                 for (FileNode fileNode1 : fileNodeList) {
-                    compress(out, fileNode1, base + "/" + fileNode1.getName(), fileNode1.getListType(), positionId);
+                    compress(out, fileNode1, base + "/" + fileNode1.getName(), fileNode1.getListType());
                 }
             }
         } else {
@@ -243,26 +242,24 @@ public class FileNodeController {
     /**
      * 下载单个或者多个文件
      * 
-     * @param positionId
      * @param idList
      * @param response
      * @return {@link Y9Result}
      */
     @RiseLog(operationName = "下载文件")
     @RequestMapping(value = "/downloadFile", method = {RequestMethod.GET, RequestMethod.POST})
-    public void downloadFile(@RequestParam(required = false) String positionId,
-        @RequestParam(name = "ids") List<String> idList, HttpServletResponse response) {
+    public void downloadFile(@RequestParam(name = "ids") List<String> idList, HttpServletResponse response) {
         if (idList == null || idList.isEmpty()) {
             return;
         }
         if (idList.size() > 1) {
-            downloadMultiFile(positionId, idList, response);
+            downloadMultiFile(idList, response);
         } else {
-            downloadSingleFile(positionId, idList, response);
+            downloadSingleFile(idList, response);
         }
     }
 
-    private void downloadMultiFile(String positionId, List<String> idList, HttpServletResponse response) {
+    private void downloadMultiFile(List<String> idList, HttpServletResponse response) {
         ZipOutputStream zipos = null;
         UserInfo userInfo = Y9LoginUserHolder.getUserInfo();
         try {
@@ -277,7 +274,7 @@ public class FileNodeController {
             for (String str : idList) {
                 FileNode folder = fileNodeService.findById(str);
                 if (folder != null) {
-                    compress(zipos, folder, folder.getName(), folder.getListType(), positionId);
+                    compress(zipos, folder, folder.getName(), folder.getListType());
                     saveDownloadRecord(str, userInfo);
                 }
             }
@@ -294,7 +291,7 @@ public class FileNodeController {
         }
     }
 
-    private void downloadSingleFile(String positionId, List<String> idList, HttpServletResponse response) {
+    private void downloadSingleFile(List<String> idList, HttpServletResponse response) {
         ServletOutputStream os = null;
         try {
             FileNode fileNode = fileNodeService.findById(idList.get(0));
@@ -302,7 +299,7 @@ public class FileNodeController {
                 return;
             }
             if (FileNodeType.FOLDER.getValue().equals(fileNode.getFileType())) {
-                downloadMultiFile(positionId, idList, response);
+                downloadMultiFile(idList, response);
             } else {
                 UserInfo userInfo = Y9LoginUserHolder.getUserInfo();
                 String fileName = fileNode.getName();
@@ -473,16 +470,16 @@ public class FileNodeController {
     /**
      * 根据文件类型和列表类型获取文件列表
      *
-     * @param positionId
      * @param queryDTO
      * @return {@link Y9Result}
      */
     @RiseLog(operationName = "根据文件类型和列表类型获取文件列表")
     @GetMapping(value = "/list")
-    public Y9Result<FileNodeListDTO> list(@RequestHeader("positionId") String positionId, FileListQueryDTO queryDTO) {
+    public Y9Result<FileNodeListDTO> list(FileListQueryDTO queryDTO) {
         UserInfo userInfo = Y9LoginUserHolder.getUserInfo();
-        List<FileNode> subFileList = fileNodeService.subList(positionId, queryDTO.getId(), queryDTO.getFileNodeType(),
-            queryDTO.getSearchName(), queryDTO.getTagIds(), queryDTO.getListType(), queryDTO.getOrderRequest());
+        List<FileNode> subFileList = fileNodeService.subList(userInfo.getParentId(), queryDTO.getId(),
+            queryDTO.getFileNodeType(), queryDTO.getSearchName(), queryDTO.getTagIds(), queryDTO.getListType(),
+            queryDTO.getStartTime(), queryDTO.getEndTime(), queryDTO.getOrderRequest());
         List<FileNodeDTO> fileNodeDTOList = FileNodeDTO.from(subFileList);
 
         for (FileNodeDTO fileNodeDTO : fileNodeDTOList) {
