@@ -1,5 +1,6 @@
 package net.risesoft.service.Impl;
 
+import java.io.InputStream;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -467,9 +468,10 @@ public class FileNodeServiceImpl implements FileNodeService {
                     capacity.setRemainingLength(capacity.getRemainingLength() - fileSize);
                     storageCapacityService.save(capacity);
                 }
-                String fullPath = Y9FileStore.buildPath(Y9Context.getSystemName(), Y9LoginUserHolder.getTenantId(),
-                    userInfo.getPersonId(), parentId);
-                Y9FileStore y9FileStore = y9FileStoreService.uploadFile(file.getInputStream(), fullPath, fileName);
+                Y9FileStore y9FileStore;
+                try (InputStream inputStream = file.getInputStream()) {
+                    y9FileStore = y9FileStoreService.uploadFile(inputStream, fileName);
+                }
                 Integer type = FileNodeUtil.fileTypeConvert(fileExtension);
                 boolean fileNodeExists = isFileNodeExists(parentId, fileName);
 
