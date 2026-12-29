@@ -82,7 +82,7 @@ public interface FileNodeService {
     /**
      * 根据条件查询文件列表
      * 
-     * @param positionId
+     * @param deptId
      * @param id
      * @param fileType
      * @param searchName
@@ -90,10 +90,10 @@ public interface FileNodeService {
      * @param orderRequest
      * @return
      */
-    List<FileNode> subList(String positionId, String id, FileNodeType fileType, String searchName, String listType,
+    List<FileNode> subList(String deptId, String id, FileNodeType fileType, String searchName, String listType,
         OrderRequest orderRequest);
 
-    List<FileNode> subList(String positionId, String id, FileNodeType fileType, String searchName, List<String> tagIds,
+    List<FileNode> subList(String deptId, String id, FileNodeType fileType, String searchName, List<String> tagIds,
         String listType, String startTime, String endTime, OrderRequest orderRequest);
 
     List<FileNode> subCollectList(String id, String searchName, String listType, OrderRequest orderRequest);

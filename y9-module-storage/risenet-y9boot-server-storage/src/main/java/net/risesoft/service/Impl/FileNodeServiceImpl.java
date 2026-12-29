@@ -34,7 +34,6 @@ import net.risesoft.enums.StorageAuditLogEnum;
 import net.risesoft.id.IdType;
 import net.risesoft.id.Y9IdGenerator;
 import net.risesoft.model.platform.org.OrgUnit;
-import net.risesoft.model.platform.org.Position;
 import net.risesoft.model.user.UserInfo;
 import net.risesoft.pojo.AuditLogEvent;
 import net.risesoft.pojo.Y9Result;
@@ -359,9 +358,8 @@ public class FileNodeServiceImpl implements FileNodeService {
             fileNode.setUpdateTime(new Date());
             fileNode.setFileType(FileNodeType.FOLDER.getValue());
             if (fileNode.getListType().equals(FileListType.DEPT.getValue())) {
-                String positionId = Y9LoginUserHolder.getPositionId();
-                String tenantId = Y9LoginUserHolder.getTenantId();
-                OrgUnit orgUnit = orgUnitApi.getOrgUnitParent(tenantId, positionId).getData();
+                String tenantId = Y9LoginUserHolder.getTenantId(), parentId = userInfo.getParentId();
+                OrgUnit orgUnit = orgUnitApi.getOrgUnitParent(tenantId, parentId).getData();
                 fileNode.setOrgId(orgUnit.getId());
             } else {
                 fileNode.setUserId(userInfo.getPersonId());
@@ -397,26 +395,6 @@ public class FileNodeServiceImpl implements FileNodeService {
         }
     }
 
-    public String saveOtherFolderOrFile(FileNode folder, String userId, String guid) {
-        String tenantId = Y9LoginUserHolder.getTenantId();
-        // UserInfo userInfo = Y9LoginUserHolder.getUserInfo();
-        String guid1 = Y9IdGenerator.genId(IdType.SNOWFLAKE);
-        FileNode fold = new FileNode();
-        fold.setCreateTime(new Date());
-        fold.setUpdateTime(new Date());
-        fold.setFileStoreId(folder.getFileStoreId());
-        fold.setFileType(folder.getFileType());
-        fold.setFileSuffix(folder.getFileSuffix());
-        fold.setId(guid1);
-        fold.setName(folder.getName());
-        fold.setParentId(guid);
-        fold.setUserId(userId);
-        fold.setUserName(personApi.get(tenantId, userId).getData().getName());
-        fileNodeRepository.save(fold);
-
-        return guid1;
-    }
-
     /**
      * 获取指定文件列表类型实际生效的单次上传大小限制（单位：字节）<br>
      * 优先读取 Y9_STORAGE_UPLOAD_LIMIT 表中该文件列表类型的配置，<br>
@@ -442,8 +420,7 @@ public class FileNodeServiceImpl implements FileNodeService {
     public Map<String, Object> saveUploadFile(MultipartFile file, String parentId, String listType) {
         Map<String, Object> map = new HashMap<>();
         UserInfo userInfo = Y9LoginUserHolder.getUserInfo();
-        String tenantId = Y9LoginUserHolder.getTenantId(), userId = userInfo.getPersonId(),
-            userName = userInfo.getName();
+        String userId = userInfo.getPersonId(), userName = userInfo.getName();
         String fileName = FilenameUtils.getName(file.getOriginalFilename());
         String fileExtension = FilenameUtils.getExtension(fileName).toLowerCase();
 
@@ -481,16 +458,10 @@ public class FileNodeServiceImpl implements FileNodeService {
                 fileNode.setFileStoreId(y9FileStore.getId());
                 fileNode.setListType(listType);
                 if (listType.equals(FileListType.DEPT.getValue())) {
-                    String positionId = Y9LoginUserHolder.getPositionId();
-                    OrgUnit orgUnit = orgUnitApi.getOrgUnitParent(tenantId, positionId).getData();
-                    Position position = positionApi.get(tenantId, positionId).getData();
-                    fileNode.setOrgId(orgUnit.getId());
-                    fileNode.setUserId(position.getId());
-                    fileNode.setUserName(position.getName());
-                } else {
-                    fileNode.setUserId(userInfo.getPersonId());
-                    fileNode.setUserName(userInfo.getName());
+                    fileNode.setOrgId(userInfo.getParentId());
                 }
+                fileNode.setUserId(userInfo.getPersonId());
+                fileNode.setUserName(userInfo.getName());
                 fileNode.setFileType(type);
                 fileNode.setId(Y9IdGenerator.genId(IdType.SNOWFLAKE));
                 if (StringUtils.isNotBlank(parentId)) {
@@ -556,8 +527,8 @@ public class FileNodeServiceImpl implements FileNodeService {
     }
 
     @Override
-    public List<FileNode> subList(String positionId, String id, FileNodeType fileType, String searchName,
-        String listType, OrderRequest orderRequest) {
+    public List<FileNode> subList(String deptId, String id, FileNodeType fileType, String searchName, String listType,
+        OrderRequest orderRequest) {
         List<FileNode> fileNodeList = new ArrayList<FileNode>();
         String personId = Y9LoginUserHolder.getPersonId();
         if (RootFolder.SHARED.getEnName().equals(id)) {
@@ -571,19 +542,13 @@ public class FileNodeServiceImpl implements FileNodeService {
             fileNodeList =
                 fileNodeRepository.findByIdInAndParentIdAndListTypeAndDeletedFalse(fileNodeIdList, id, listType);
         } else {
-            String tenantId = Y9LoginUserHolder.getTenantId();
             if (listType.equals(FileListType.DEPT.getValue())) {
-                OrgUnit orgUnit = orgUnitApi.getOrgUnitParent(tenantId, positionId).getData();
-
                 FileNodeSpecification spec =
-                    new FileNodeSpecification(id, fileType, listType, searchName, orgUnit.getId(), false);
+                    new FileNodeSpecification(id, fileType, listType, searchName, deptId, false);
                 fileNodeList = fileNodeRepository.findAll(spec);
             } else if (listType.equals(FileListType.SHARED.getValue())) {
-                // FileNodeShare share = fileNodeShareRepository.findByFileNodeIdAndToOrgUnitId(id,personId);
-                // if(null != share && StringUtils.isNotBlank(share.getId())){
                 FileNodeSpecification spec = new FileNodeSpecification(false, id, searchName);
                 fileNodeList = fileNodeRepository.findAll(spec);
-                // }
             } else if (listType.equals(FileListType.REPORT.getValue())) {
                 if (id.equals(FileListType.REPORT.getValue())) {
                     FileNodeSpecification spec =
@@ -608,7 +573,7 @@ public class FileNodeServiceImpl implements FileNodeService {
     }
 
     @Override
-    public List<FileNode> subList(String positionId, String id, FileNodeType fileType, String searchName,
+    public List<FileNode> subList(String deptId, String id, FileNodeType fileType, String searchName,
         List<String> tagIds, String listType, String startTime, String endTime, OrderRequest orderRequest) {
         List<FileNode> fileNodeList = new ArrayList<FileNode>();
         String personId = Y9LoginUserHolder.getPersonId();
@@ -646,20 +611,16 @@ public class FileNodeServiceImpl implements FileNodeService {
         } else {
             String tenantId = Y9LoginUserHolder.getTenantId();
             if (listType.equals(FileListType.DEPT.getValue())) {
-                OrgUnit orgUnit = orgUnitApi.getOrgUnitParent(tenantId, positionId).getData();
                 // 通过FileTagRelation表查询同时具有所有指定标签的文件ID列表
                 List<String> fileIds = fileTagRelationRepository.findFileIdsByTagIds(tagIds);
                 FileNodeSpecification spec =
-                    new FileNodeSpecification(id, fileIds, fileType, listType, searchName, orgUnit.getId(), false);
+                    new FileNodeSpecification(id, fileIds, fileType, listType, searchName, deptId, false);
                 spec.setStartDate(startDate);
                 spec.setEndDate(endDate);
                 fileNodeList = fileNodeRepository.findAll(spec);
             } else if (listType.equals(FileListType.SHARED.getValue())) {
-                // FileNodeShare share = fileNodeShareRepository.findByFileNodeIdAndToOrgUnitId(id,personId);
-                // if(null != share && StringUtils.isNotBlank(share.getId())){
                 FileNodeSpecification spec = new FileNodeSpecification(false, id, searchName);
                 fileNodeList = fileNodeRepository.findAll(spec);
-                // }
             } else if (listType.equals(FileListType.REPORT.getValue())) {
                 if (id.equals(FileListType.REPORT.getValue())) {
                     FileNodeSpecification spec =

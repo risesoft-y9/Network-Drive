@@ -79,7 +79,6 @@ public class MobileFileNodeController {
      * 
      * @param tenantId 租户id
      * @param userId 用户id
-     * @param positionId 岗位id
      * @param folderId 文件夹id
      * @param fileNodeType 文件分类类型（文件夹：0，图片：1，文档：2，视频：3，音频：4，压缩包：5，其他：6）
      * @param searchName 文件名称查询
@@ -91,11 +90,10 @@ public class MobileFileNodeController {
     @RiseLog(operationName = "获取文件列表")
     @RequestMapping(value = "/getFileNodeList")
     public void getFileNodeList(@RequestHeader("auth-tenantId") String tenantId,
-        @RequestHeader("auth-userId") String userId, @RequestHeader("auth-positionId") String positionId,
-        @RequestParam String folderId, @RequestParam(required = false) String fileNodeType,
-        @RequestParam(required = false) String searchName, @RequestParam String listType,
-        @RequestParam(required = false) String orderProp, @RequestParam(required = false) boolean orderAsc,
-        HttpServletResponse response) {
+        @RequestHeader("auth-userId") String userId, @RequestParam String folderId,
+        @RequestParam(required = false) String fileNodeType, @RequestParam(required = false) String searchName,
+        @RequestParam String listType, @RequestParam(required = false) String orderProp,
+        @RequestParam(required = false) boolean orderAsc, HttpServletResponse response) {
         Map<String, Object> map = new HashMap<String, Object>(16);
         try {
             Y9LoginUserHolder.setTenantId(tenantId);
@@ -108,7 +106,7 @@ public class MobileFileNodeController {
                 fileType = FileNodeType.getByValue(Integer.valueOf(fileNodeType));
             }
             List<FileNode> subFileList =
-                fileNodeService.subList(positionId, folderId, fileType, searchName, listType, orderRequest);
+                fileNodeService.subList(userInfo.getParentId(), folderId, fileType, searchName, listType, orderRequest);
             List<FileNodeDTO> fileNodeDTOList = FileNodeDTO.from(subFileList);
 
             for (FileNodeDTO fileNodeDTO : fileNodeDTOList) {
@@ -428,7 +426,6 @@ public class MobileFileNodeController {
      * 
      * @param tenantId 租户id
      * @param userId 用户id
-     * @param positionId 岗位id
      * @param file 文件对象
      * @param parentId 父文件id（未进入列表文件夹时传listType的值，否则传点击文件夹的id）
      * @param listType 列表类型（我的文件：my,共享文件：shared，公共文件：public,部门文件：dept，上报文件：report，上报文件管理：reportManage）
@@ -438,14 +435,13 @@ public class MobileFileNodeController {
     @RiseLog(operationName = "上传文件")
     @RequestMapping(value = "/uploadFile")
     public void uploadFile(@RequestHeader("auth-tenantId") String tenantId, @RequestHeader("auth-userId") String userId,
-        @RequestHeader("auth-positionId") String positionId, @RequestParam(required = false) MultipartFile file,
-        @RequestParam String parentId, @RequestParam String listType, HttpServletResponse response) throws Exception {
+        @RequestParam(required = false) MultipartFile file, @RequestParam String parentId,
+        @RequestParam String listType, HttpServletResponse response) throws Exception {
         Map<String, Object> map = new HashMap<String, Object>(16);
         try {
             Y9LoginUserHolder.setTenantId(tenantId);
             UserInfo userInfo = userApi.get(tenantId, userId).getData();
             Y9LoginUserHolder.setUserInfo(userInfo);
-            Y9LoginUserHolder.setPositionId(positionId);
 
             map = fileNodeService.saveUploadFile(file, parentId, listType);
         } catch (Exception e) {
@@ -461,7 +457,6 @@ public class MobileFileNodeController {
      * 
      * @param tenantId 租户id
      * @param userId 用户id
-     * @param positionId 岗位id
      * @param name 文件名称
      * @param parentId 当前所在父目录id
      * @param listType 列表类型（我的文件：my,共享文件：shared，公共文件：public,部门文件：dept，上报文件：report，上报文件管理：reportManage）
@@ -471,14 +466,13 @@ public class MobileFileNodeController {
     @RiseLog(operationName = "新建文件夹")
     @RequestMapping(value = "/addFolder")
     public void addFolder(@RequestHeader("auth-tenantId") String tenantId, @RequestHeader("auth-userId") String userId,
-        @RequestHeader("auth-positionId") String positionId, @RequestParam String name, @RequestParam String parentId,
-        @RequestParam String listType, HttpServletResponse response) throws Exception {
+        @RequestParam String name, @RequestParam String parentId, @RequestParam String listType,
+        HttpServletResponse response) throws Exception {
         Map<String, Object> map = new HashMap<String, Object>(16);
         try {
             Y9LoginUserHolder.setTenantId(tenantId);
             UserInfo userInfo = userApi.get(tenantId, userId).getData();
             Y9LoginUserHolder.setUserInfo(userInfo);
-            Y9LoginUserHolder.setPositionId(positionId);
 
             FileNode folder = new FileNode();
             folder.setName(name);
@@ -500,7 +494,6 @@ public class MobileFileNodeController {
      * 
      * @param tenantId 租户id
      * @param userId 用户id
-     * @param positionId 岗位id
      * @param ids 文件id字符串，多个id以“,”隔开
      * @param response
      * @throws Exception
@@ -508,22 +501,22 @@ public class MobileFileNodeController {
     @RiseLog(operationName = "下载文件")
     @RequestMapping(value = "/downloadFile")
     public void downloadFile(@RequestHeader("auth-tenantId") String tenantId,
-        @RequestHeader("auth-userId") String userId, @RequestHeader("auth-positionId") String positionId,
-        @RequestParam String ids, HttpServletResponse response) throws Exception {
+        @RequestHeader("auth-userId") String userId, @RequestParam String ids, HttpServletResponse response)
+        throws Exception {
         Y9LoginUserHolder.setTenantId(tenantId);
         UserInfo userInfo = userApi.get(tenantId, userId).getData();
+        String deptId = userInfo.getParentId();
         Y9LoginUserHolder.setUserInfo(userInfo);
-        Y9LoginUserHolder.setPositionId(positionId);
 
         List<String> idList = Y9Util.stringToList(ids, ",");
         if (idList.size() > 1) {
-            downloadMultiFile(positionId, idList, response);
+            downloadMultiFile(deptId, idList, response);
         } else {
-            downloadSingleFile(positionId, idList, response);
+            downloadSingleFile(deptId, idList, response);
         }
     }
 
-    public void downloadMultiFile(String positionId, List<String> idList, HttpServletResponse response) {
+    public void downloadMultiFile(String deptId, List<String> idList, HttpServletResponse response) {
         ZipOutputStream zipos = null;
         long fileSize = 0;
         UserInfo userInfo = Y9LoginUserHolder.getUserInfo();
@@ -539,7 +532,7 @@ public class MobileFileNodeController {
 
             for (String str : idList) {
                 FileNode folder = fileNodeService.findById(str);
-                compress(zipos, folder, folder.getName(), folder.getListType(), positionId);
+                compress(zipos, folder, folder.getName(), folder.getListType(), deptId);
                 FileDownLoadRecord fdr = new FileDownLoadRecord();
                 fdr.setId(Y9IdGenerator.genId(IdType.SNOWFLAKE));
                 fdr.setFileId(idList.get(0));
@@ -562,20 +555,20 @@ public class MobileFileNodeController {
         }
     }
 
-    public void compress(ZipOutputStream out, FileNode fileNode, String base, String listType, String positionId)
+    public void compress(ZipOutputStream out, FileNode fileNode, String base, String listType, String deptId)
         throws Exception {
         // 如果路径为目录（文件夹）
         if (FileNodeType.FOLDER.getValue().equals(fileNode.getFileType())) {
             // 取出文件夹中的文件（或子文件夹）
             List<FileNode> fileNodeList =
-                fileNodeService.subList(positionId, fileNode.getId(), null, null, listType, new OrderRequest());
+                fileNodeService.subList(deptId, fileNode.getId(), null, null, listType, new OrderRequest());
 
             if (fileNodeList.size() == 0) {// 如果文件夹为空，则只需在目的地zip文件中写入一个目录进入点
                 out.putNextEntry(new ZipEntry(base + File.separator));
             } else {// 如果文件夹不为空，则递归调用compress,文件夹中的每一个文件（或文件夹）进行压缩
                 for (FileNode fileNode1 : fileNodeList) {
                     compress(out, fileNode1, base + File.separator + fileNode1.getName(), fileNode1.getListType(),
-                        positionId);
+                        deptId);
                 }
             }
         } else {
@@ -598,12 +591,12 @@ public class MobileFileNodeController {
         }
     }
 
-    public void downloadSingleFile(String positionId, List<String> idList, HttpServletResponse response) {
+    public void downloadSingleFile(String deptId, List<String> idList, HttpServletResponse response) {
         ServletOutputStream os = null;
         try {
             FileNode fileNode = fileNodeService.findById(idList.get(0));
             if (FileNodeType.FOLDER.getValue().equals(fileNode.getFileType())) {
-                downloadMultiFile(positionId, idList, response);
+                downloadMultiFile(deptId, idList, response);
             } else {
                 UserInfo userInfo = Y9LoginUserHolder.getUserInfo();
                 String fileName = fileNode.getName();
@@ -641,7 +634,6 @@ public class MobileFileNodeController {
      * 
      * @param tenantId 租户id
      * @param userId 用户id
-     * @param positionId 岗位id
      * @param ids 文件id字符串，多个id以“,”隔开
      * @param response
      * @throws Exception
@@ -649,11 +641,9 @@ public class MobileFileNodeController {
     @RiseLog(operationName = "删除文件")
     @RequestMapping(value = "/deleteFile")
     public void deleteFile(@RequestHeader("auth-tenantId") String tenantId, @RequestHeader("auth-userId") String userId,
-        @RequestHeader("auth-positionId") String positionId, @RequestParam String ids, HttpServletResponse response)
-        throws Exception {
+        @RequestParam String ids, HttpServletResponse response) throws Exception {
         Y9LoginUserHolder.setTenantId(tenantId);
         Y9LoginUserHolder.setPersonId(userId);
-        Y9LoginUserHolder.setPositionId(positionId);
         List<String> idList = Y9Util.stringToList(ids, ",");
         Map<String, Object> map = new HashMap<String, Object>(16);
         try {
@@ -703,7 +693,6 @@ public class MobileFileNodeController {
      * 
      * @param tenantId 租户id
      * @param userId 用户id
-     * @param positionId 岗位id
      * @param id 文件id
      * @param name 文件名称
      * @param parentId 当前所在父目录id
@@ -714,14 +703,13 @@ public class MobileFileNodeController {
     @RiseLog(operationName = "重命名文件或文件夹")
     @RequestMapping(value = "/rename")
     public void rename(@RequestHeader("auth-tenantId") String tenantId, @RequestHeader("auth-userId") String userId,
-        @RequestHeader("auth-positionId") String positionId, @RequestParam String id, @RequestParam String name,
-        @RequestParam String parentId, @RequestParam String listType, HttpServletResponse response) throws Exception {
+        @RequestParam String id, @RequestParam String name, @RequestParam String parentId,
+        @RequestParam String listType, HttpServletResponse response) throws Exception {
         Map<String, Object> map = new HashMap<String, Object>(16);
         try {
             Y9LoginUserHolder.setTenantId(tenantId);
             UserInfo userInfo = userApi.get(tenantId, userId).getData();
             Y9LoginUserHolder.setUserInfo(userInfo);
-            Y9LoginUserHolder.setPositionId(positionId);
 
             FileNode folder = new FileNode();
             folder.setId(id);
