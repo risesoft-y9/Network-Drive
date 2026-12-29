@@ -24,7 +24,6 @@ import org.springframework.web.multipart.MultipartFile;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import net.risesoft.api.platform.org.OrgUnitApi;
 import net.risesoft.api.platform.org.PersonApi;
 import net.risesoft.api.platform.org.PositionApi;
 import net.risesoft.entity.FileNode;
@@ -34,7 +33,6 @@ import net.risesoft.entity.StorageUploadLimit;
 import net.risesoft.enums.StorageAuditLogEnum;
 import net.risesoft.id.IdType;
 import net.risesoft.id.Y9IdGenerator;
-import net.risesoft.model.platform.org.OrgUnit;
 import net.risesoft.model.user.UserInfo;
 import net.risesoft.pojo.AuditLogEvent;
 import net.risesoft.pojo.Y9Result;
@@ -90,7 +88,6 @@ public class FileNodeServiceImpl implements FileNodeService {
     private final FileNodeRepository fileNodeRepository;
     private final FileNodeShareRepository fileNodeShareRepository;
     private final PersonApi personApi;
-    private final OrgUnitApi orgUnitApi;
     private final PositionApi positionApi;
     private final Y9FileStoreService y9FileStoreService;
     private final StorageCapacityService storageCapacityService;
@@ -359,13 +356,11 @@ public class FileNodeServiceImpl implements FileNodeService {
             fileNode.setUpdateTime(new Date());
             fileNode.setFileType(FileNodeType.FOLDER.getValue());
             if (fileNode.getListType().equals(FileListType.DEPT.getValue())) {
-                String tenantId = Y9LoginUserHolder.getTenantId(), parentId = userInfo.getParentId();
-                OrgUnit orgUnit = orgUnitApi.getOrgUnitParent(tenantId, parentId).getData();
-                fileNode.setOrgId(orgUnit.getId());
-            } else {
-                fileNode.setUserId(userInfo.getPersonId());
-                fileNode.setUserName(userInfo.getName());
+                String parentId = userInfo.getParentId();
+                fileNode.setOrgId(parentId);
             }
+            fileNode.setUserId(userInfo.getPersonId());
+            fileNode.setUserName(userInfo.getName());
             fileNode.setParentId(StringUtils.isNotBlank(fileNode.getParentId()) ? fileNode.getParentId() : null);
             fileNode = fileNodeRepository.save(fileNode);
             AuditLogEvent auditLogEvent = AuditLogEvent.builder()
