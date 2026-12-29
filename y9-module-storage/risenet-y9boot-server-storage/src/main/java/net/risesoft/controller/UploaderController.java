@@ -3,7 +3,9 @@ package net.risesoft.controller;
 import static net.risesoft.util.FileUtils.generatePath;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -87,13 +89,13 @@ public class UploaderController {
             });
             LOGGER.debug("合并文件 {} 成功,目标目录: {}", fileName, targetFile);
             File file = new File(targetFile);
-            UserInfo userInfo = Y9LoginUserHolder.getUserInfo();
             String fileExtension = FilenameUtils.getExtension(fileName);
             long fileSize = file.length();
 
-            String fullPath = Y9FileStore.buildPath(Y9Context.getSystemName(), Y9LoginUserHolder.getTenantId(),
-                userInfo.getPersonId(), parentId);
-            Y9FileStore y9FileStore = y9FileStoreService.uploadFile(file, fullPath, fileName);
+            Y9FileStore y9FileStore;
+            try (InputStream inputStream = new FileInputStream(file)) {
+                y9FileStore = y9FileStoreService.uploadFile(inputStream, fileName);
+            }
             if (y9FileStore != null) {
                 LOGGER.debug("文件 {} 上传成功, uuid:{}", y9FileStore.getFileName(), y9FileStore.getId());
                 map = fileNodeService.saveFileNodeAndCapacity(parentId, fileName, fileExtension, fileSize,
